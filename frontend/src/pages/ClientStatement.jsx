@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, Printer } from 'lucide-react';
+import { Download, FileDown, Printer } from 'lucide-react';
 import api from '../api/axios';
 import { TableSkeleton } from '../components/Skeletons.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -51,6 +51,24 @@ export default function ClientStatement() {
 
   const periodText = from || to ? `${from ? formatDate(from) : 'Start'} to ${to ? formatDate(to) : 'Today'}` : 'All dates';
 
+  // a neat PDF file to download and send (same look as the report PDFs)
+  const handleDownloadPdf = async () => {
+    try {
+      const { buildStatementPdf } = await import('../utils/statementPdf.js');
+      let preparedBy = '';
+      try {
+        preparedBy = JSON.parse(localStorage.getItem('wt_user') || '{}').name || '';
+      } catch (e) {
+        preparedBy = '';
+      }
+      const doc = await buildStatementPdf({ clientName: client?.name || 'Client', periodText, rows: shown, totals, preparedBy, unpaidOnly });
+      const safeName = (client?.name || 'client').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      doc.save(`statement-${safeName}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (err) {
+      window.alert('Could not create the PDF. Please try again.');
+    }
+  };
+
   const handleExport = () => {
     const headers = ['Date', 'Site', 'Job Card', 'Callouts', 'Expected', 'Paid', 'Balance', 'Status'];
     const data = shown.map((r) => [
@@ -87,8 +105,11 @@ export default function ClientStatement() {
           <button onClick={handleExport} disabled={!clientId} className="btn-secondary flex items-center gap-1.5">
             <Download size={15} /> Export Excel (CSV)
           </button>
+          <button onClick={handleDownloadPdf} disabled={!clientId || shown.length === 0} className="btn-primary flex items-center gap-1.5">
+            <FileDown size={15} /> Download PDF
+          </button>
           <button onClick={() => window.print()} disabled={!clientId} className="btn-secondary flex items-center gap-1.5">
-            <Printer size={15} /> Print / PDF
+            <Printer size={15} /> Print{/* the green Download PDF button is the one to download */}
           </button>
         </div>
       </div>
