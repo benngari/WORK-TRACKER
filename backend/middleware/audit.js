@@ -17,6 +17,7 @@ const ENTITY_NAMES = {
   historical: 'historical record',
   settings: 'settings',
   expenses: 'expense',
+  income: 'income entry',
 };
 
 const MODEL_NAMES = {
@@ -30,6 +31,7 @@ const MODEL_NAMES = {
   transport: 'Transport',
   historical: 'HistoricalRecord',
   expenses: 'Expense',
+  income: 'OtherIncome',
 };
 
 const SECRET_KEY = /pass|token|secret|authorization|hash/i;
@@ -60,7 +62,7 @@ function labelOf(obj) {
   if (!obj || typeof obj !== 'object') return '';
   const name =
     obj.name || obj.siteName || obj.title || obj.jobCardRef || obj.transactionCode ||
-    obj.filename || obj.description || obj.category || obj.jobType || obj.clientName;
+    obj.filename || obj.description || obj.category || obj.jobType || obj.clientName || obj.source;
   const parts = [];
   if (name) parts.push(String(name).slice(0, 80));
   if (typeof obj.amount === 'number') parts.push(`KES ${obj.amount}`);

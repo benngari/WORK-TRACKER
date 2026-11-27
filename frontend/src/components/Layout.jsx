@@ -13,6 +13,7 @@ const titles = {
   '/mpesa': 'Payments',
   '/outstanding': 'Outstanding Payments',
   '/expenses': 'Expenses',
+  '/income': 'Other Income',
   '/statement': 'Client Statement',
   '/documents': 'Job Cards / Documents',
   '/calendar': 'Calendar',

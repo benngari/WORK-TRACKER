@@ -15,6 +15,7 @@ const ENTITIES = [
   ['documents', 'Documents'],
   ['transport', 'Transport'],
   ['expenses', 'Expenses'],
+  ['income', 'Other Income'],
   ['historical', 'Historical'],
   ['settings', 'Settings'],
   ['auth', 'Account / Login'],
@@ -82,7 +83,7 @@ function Details({ log, onRestored }) {
     log.type === 'delete' &&
     log.method === 'DELETE' &&
     !!(log.details && log.details.snapshot) &&
-    /^\/api\/(clients|sites|expenses|attendance|transport|historical)\/[a-f0-9]{24}$/i.test(log.path || '');
+    /^\/api\/(clients|sites|expenses|attendance|transport|historical|income)\/[a-f0-9]{24}$/i.test(log.path || '');
 
   const restore = async () => {
     if (!confirm(`Restore this ${log.entity === 'attendance' ? 'attendance record' : log.entity.replace(/s$/, '')}? It will be put back exactly as it was.`)) return;

@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Briefcase, Building2, MapPin, CalendarCheck, Table2, Smartphone,
   AlertCircle, FileText, CalendarDays, BarChart3, Archive, Trash2, Settings, Wallet,
-  Receipt, FileSpreadsheet, ScrollText, Activity,
+  Receipt, FileSpreadsheet, ScrollText, Activity, PiggyBank,
 } from 'lucide-react';
 import api from '../api/axios';
 
@@ -17,6 +17,7 @@ const navItems = [
   { to: '/mpesa', label: 'M-PESA Payments', icon: Smartphone },
   { to: '/outstanding', label: 'Outstanding Payments', icon: AlertCircle, badgeKey: 'outstanding' },
   { to: '/expenses', label: 'Expenses', icon: Receipt },
+  { to: '/income', label: 'Other Income', icon: PiggyBank },
   { to: '/statement', label: 'Client Statement', icon: FileSpreadsheet },
   { to: '/documents', label: 'Job Cards / Documents', icon: FileText },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },

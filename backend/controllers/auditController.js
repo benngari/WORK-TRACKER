@@ -11,11 +11,12 @@ const RESTORE_MODELS = {
   clients: ['Client', 'client'],
   sites: ['Site', 'site'],
   expenses: ['Expense', 'expense'],
+  income: ['OtherIncome', 'income entry'],
   attendance: ['Attendance', 'attendance record'],
   transport: ['Transport', 'transport record'],
   historical: ['HistoricalRecord', 'historical record'],
 };
-const RESTORE_PATH = /^\/api\/(clients|sites|expenses|attendance|transport|historical)\/[a-f0-9]{24}$/i;
+const RESTORE_PATH = /^\/api\/(clients|sites|expenses|attendance|transport|historical|income)\/[a-f0-9]{24}$/i;
 
 // Everything done on one job (added, changed, removed), newest first.
 exports.forJob = async (req, res) => {

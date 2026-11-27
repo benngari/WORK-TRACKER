@@ -7,6 +7,7 @@ import api from '../api/axios';
 import { DashboardSkeleton } from '../components/Skeletons.jsx';
 import StatCard from '../components/StatCard.jsx';
 import OnboardingChecklist from '../components/OnboardingChecklist.jsx';
+import OtherIncomeCard from '../components/OtherIncomeCard.jsx';
 import { MapPin } from 'lucide-react';
 import { formatKES } from '../utils/format.js';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -61,6 +62,8 @@ export default function Dashboard() {
           <MapPin size={16} /> {showMap ? 'Hide Sites Map' : 'Show Sites Map'}
         </button>
       </div>
+
+      <OtherIncomeCard />
 
       {showMap && (
         <Suspense fallback={<div className="card text-sm text-slate-400">Loading map...</div>}>
