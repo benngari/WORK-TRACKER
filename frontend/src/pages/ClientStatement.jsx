@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Download, FileDown, Printer } from 'lucide-react';
 import api from '../api/axios';
 import { TableSkeleton } from '../components/Skeletons.jsx';
@@ -36,7 +36,7 @@ export default function ClientStatement() {
 
   const client = clients.find((c) => c._id === clientId);
   const shown = rows
-    .filter((r) => !unpaidOnly || r.balance > 0)
+    .filter((r) => !unpaidOnly || r.balance > 0 || (r.materialsBalance || 0) > 0)
     .sort((a, b) => new Date(a.jobDate) - new Date(b.jobDate));
 
   const totals = shown.reduce(
@@ -45,8 +45,10 @@ export default function ClientStatement() {
       expected: t.expected + r.expected,
       paid: t.paid + r.paid,
       balance: t.balance + r.balance,
+      materials: t.materials + (r.materialsTotal || 0),
+      materialsBalance: t.materialsBalance + (r.materialsBalance || 0),
     }),
-    { callouts: 0, expected: 0, paid: 0, balance: 0 }
+    { callouts: 0, expected: 0, paid: 0, balance: 0, materials: 0, materialsBalance: 0 }
   );
 
   const periodText = from || to ? `${from ? formatDate(from) : 'Start'} to ${to ? formatDate(to) : 'Today'}` : 'All dates';
@@ -70,11 +72,11 @@ export default function ClientStatement() {
   };
 
   const handleExport = () => {
-    const headers = ['Date', 'Site', 'Job Card', 'Callouts', 'Expected', 'Paid', 'Balance', 'Status'];
+    const headers = ['Date', 'Site', 'Job Card', 'Callouts', 'Expected', 'Paid', 'Balance', 'Status', 'Materials', 'Materials Balance'];
     const data = shown.map((r) => [
-      formatDate(r.jobDate), r.site || '', r.jobCardRef || '', r.callouts, r.expected, r.paid, r.balance, r.status,
+      formatDate(r.jobDate), r.site || '', r.jobCardRef || '', r.callouts, r.expected, r.paid, r.balance, r.status, r.materialsTotal || 0, r.materialsBalance || 0,
     ]);
-    data.push(['', '', 'TOTAL', totals.callouts, totals.expected, totals.paid, totals.balance, '']);
+    data.push(['', '', 'TOTAL', totals.callouts, totals.expected, totals.paid, totals.balance, '', totals.materials, totals.materialsBalance]);
     const safeName = (client?.name || 'client').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
     downloadCSV(`statement-${safeName}-${new Date().toISOString().slice(0, 10)}.csv`, headers, data);
   };
@@ -144,16 +146,38 @@ export default function ClientStatement() {
               </thead>
               <tbody>
                 {shown.map((r) => (
-                  <tr key={r.jobId} className="border-b border-slate-100">
-                    <td className="py-2 pr-4">{formatDate(r.jobDate)}</td>
-                    <td className="py-2 pr-4 text-slate-600">{r.site || '-'}</td>
-                    <td className="py-2 pr-4 text-slate-600">{r.jobCardRef || '-'}</td>
-                    <td className="py-2 pr-4 text-right">{r.callouts}</td>
-                    <td className="py-2 pr-4 text-right">{formatKES(r.expected)}</td>
-                    <td className="py-2 pr-4 text-right">{formatKES(r.paid)}</td>
-                    <td className="py-2 pr-4 text-right font-medium">{formatKES(r.balance)}</td>
-                    <td className="py-2"><StatusBadge status={r.status} /></td>
-                  </tr>
+                  <Fragment key={r.jobId}>
+                    <tr className="border-b border-slate-100">
+                      <td className="py-2 pr-4">{formatDate(r.jobDate)}</td>
+                      <td className="py-2 pr-4 text-slate-600">{r.site || '-'}</td>
+                      <td className="py-2 pr-4 text-slate-600">{r.jobCardRef || '-'}</td>
+                      <td className="py-2 pr-4 text-right">{r.callouts}</td>
+                      <td className="py-2 pr-4 text-right">{formatKES(r.expected)}</td>
+                      <td className="py-2 pr-4 text-right">{formatKES(r.paid)}</td>
+                      <td className="py-2 pr-4 text-right font-medium">{formatKES(r.balance)}</td>
+                      <td className="py-2"><StatusBadge status={r.status} /></td>
+                    </tr>
+                    {(r.materials || []).length > 0 && (
+                      <tr className="border-b border-slate-100 bg-slate-50/60" data-materials-row="1">
+                        <td className="py-2 pr-4" colSpan={8}>
+                          <div className="text-xs font-semibold text-slate-500 uppercase mb-1">Materials / expenses used on this job</div>
+                          {r.materials.map((m, i) => (
+                            <div key={i} className="flex justify-between gap-3 text-sm text-slate-600">
+                              <span>{formatDate(m.date)} - {m.description || m.category}</span>
+                              <span>
+                                {formatKES(m.amount)}{' '}
+                                <span className="text-xs text-slate-400">({m.covered >= m.amount ? 'paid' : m.covered > 0 ? `${formatKES(m.covered)} paid` : 'unpaid'})</span>
+                              </span>
+                            </div>
+                          ))}
+                          <div className="flex justify-between text-sm font-medium text-ink-900 mt-1">
+                            <span>Materials balance</span>
+                            <span>{formatKES(r.materialsBalance)}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
                 {shown.length === 0 && (
                   <tr><td colSpan={8} className="py-6 text-center text-slate-400">No jobs match these filters.</td></tr>
@@ -175,7 +199,12 @@ export default function ClientStatement() {
           </div>
 
           <div className="mt-4 text-right text-sm">
-            Balance due: <span className="text-lg font-bold text-amber-700">{formatKES(totals.balance)}</span>
+            {totals.materials > 0 && (
+              <div className="text-slate-600" data-due-breakdown="1">
+                Work balance: {formatKES(totals.balance)} | Materials balance: {formatKES(totals.materialsBalance)}
+              </div>
+            )}
+            Balance due: <span className="text-lg font-bold text-amber-700">{formatKES(totals.balance + (totals.materialsBalance || 0))}</span>
           </div>
         </div>
       )}

@@ -3,6 +3,7 @@ const Attendance = require('../models/Attendance');
 const PaymentAllocation = require('../models/PaymentAllocation');
 const Payment = require('../models/Payment');
 const Expense = require('../models/Expense');
+const { billedMaterials } = require('../utils/materials');
 const { batchComputeFinancials } = require('./jobController');
 
 exports.ledger = async (req, res) => {
@@ -13,6 +14,7 @@ exports.ledger = async (req, res) => {
 
     const jobs = await Job.find(filter).populate('client').populate('site').sort({ createdAt: -1 }).lean();
     const withFinancials = await batchComputeFinancials(jobs, req.user.id);
+    const materialsMap = await billedMaterials(req.user.id, withFinancials.map((j) => j._id)); // ledger
 
     let rows = withFinancials.map((job) => {
       const dates = (job.attendance || []).map((a) => a.date).sort((a, b) => new Date(a) - new Date(b));
@@ -34,6 +36,9 @@ exports.ledger = async (req, res) => {
         paymentDueDate: job.paymentDueDate,
         paidOn: job.lastPaidDate,
         paidDates: job.paidDates,
+        materials: (materialsMap[String(job._id)] || {}).items || [],
+        materialsTotal: (materialsMap[String(job._id)] || {}).total || 0,
+        materialsBalance: (materialsMap[String(job._id)] || {}).balance || 0,
         status: job.paymentStatus,
       };
     });
@@ -66,10 +71,11 @@ exports.outstanding = async (req, res) => {
     const overdueDays = await getOverdueDays(req.user.id); // outstanding
     const jobs = await Job.find({ owner: req.user.id, deletedAt: null }).populate('client').populate('site').lean();
     const withFinancials = await batchComputeFinancials(jobs, req.user.id);
+    const materialsMap = await billedMaterials(req.user.id, withFinancials.map((j) => j._id)); // outstanding
     const now = new Date();
 
     const rows = withFinancials
-      .filter((job) => job.outstanding > 0)
+      .filter((job) => job.outstanding > 0 || ((materialsMap[String(job._id)] || {}).balance || 0) > 0)
       .map((job) => {
         const dates = (job.attendance || []).map((a) => a.date).sort((a, b) => new Date(a) - new Date(b));
         const lastAttendance = dates[dates.length - 1] || null;
@@ -93,6 +99,7 @@ exports.outstanding = async (req, res) => {
           outstanding: job.outstanding,
           lastAttendance,
           paymentDueDate: job.paymentDueDate,
+          materialsBalance: (materialsMap[String(job._id)] || {}).balance || 0, // materials owed
           daysOutstanding,
           isOverdue,
           overdueReason: dueDatePassed ? 'Past due date' : waitedTooLong ? `Unpaid ${daysOutstanding} days` : null,

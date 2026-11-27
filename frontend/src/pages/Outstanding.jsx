@@ -25,12 +25,12 @@ export default function Outstanding() {
     api.get('/reports/outstanding').then((res) => setRows(res.data)).finally(() => setLoading(false));
   }, []);
 
-  const total = rows.reduce((s, r) => s + r.outstanding, 0);
+  const total = rows.reduce((s, r) => s + r.outstanding + (r.materialsBalance || 0), 0);
   const overdueCount = rows.filter((r) => r.isOverdue).length;
   const overdueTotal = rows.filter((r) => r.isOverdue).reduce((s, r) => s + r.outstanding, 0);
 
   const handleExportCSV = () => {
-    const headers = ['Client', 'Site', 'Job Card', 'Expected', 'Paid', 'Outstanding', 'Last Attendance', 'Payment Due Date', 'Days Outstanding', 'Overdue', 'Status'];
+    const headers = ['Client', 'Site', 'Job Card', 'Expected', 'Paid', 'Outstanding', 'Last Attendance', 'Payment Due Date', 'Days Outstanding', 'Overdue', 'Status', 'Materials Balance'];
     const csvRows = sorted.map((r) => [
       r.client || '',
       r.site || '',
@@ -43,6 +43,7 @@ export default function Outstanding() {
       r.daysOutstanding ?? '',
       r.isOverdue ? 'Yes' : 'No',
       r.status,
+      r.materialsBalance || 0,
     ]);
     downloadCSV(`outstanding-payments-${new Date().toISOString().slice(0, 10)}.csv`, headers, csvRows);
   };
@@ -107,7 +108,10 @@ export default function Outstanding() {
                   <td className="py-2.5 px-4 text-slate-600">{r.jobCardRef || '-'}</td>
                   <td className="py-2.5 px-4">{formatKES(r.expected)}</td>
                   <td className="py-2.5 px-4">{formatKES(r.paid)}</td>
-                  <td className="py-2.5 px-4 font-semibold text-red-600">{formatKES(r.outstanding)}</td>
+                  <td className="py-2.5 px-4 font-semibold text-red-600">
+                    {formatKES(r.outstanding)}
+                    {r.materialsBalance > 0 && <div className="text-xs font-normal text-slate-500" data-materials-owed="1">+ {formatKES(r.materialsBalance)} materials</div>}
+                  </td>
                   <td className="py-2.5 px-4 text-slate-600">{formatDate(r.lastAttendance)}</td>
                   <td className="py-2.5 px-4">
                     {r.isOverdue ? (

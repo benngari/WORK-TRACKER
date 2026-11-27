@@ -74,7 +74,7 @@ export async function buildStatementPdf({ clientName, periodText, rows, totals, 
     ...base,
     startY: 96,
     head: [['TOTAL EXPECTED', 'TOTAL PAID', 'BALANCE DUE', 'COLLECTED', 'JOBS / CALLOUTS']],
-    body: [[money(totals.expected), money(totals.paid), money(totals.balance), percent, `${rows.length} / ${totals.callouts}`]],
+    body: [[money(totals.expected), money(totals.paid), money(totals.balance + (totals.materialsBalance || 0)), percent, `${rows.length} / ${totals.callouts}`]], // incl. materials
     headStyles: { fillColor: [238, 252, 246], textColor: [20, 109, 76], fontStyle: 'bold', halign: 'center', fontSize: 8 },
     bodyStyles: { halign: 'center', fontStyle: 'bold', fontSize: 12, cellPadding: 8 },
     alternateRowStyles: {},
@@ -108,19 +108,47 @@ export async function buildStatementPdf({ clientName, periodText, rows, totals, 
     },
   });
 
+  // materials / expenses billed to the client, listed per job so the client can see what was bought
+  const materialRows = [];
+  rows.forEach((r) => {
+    (r.materials || []).forEach((m) => {
+      materialRows.push([
+        fmtDate(m.date),
+        `${r.site || '-'}${r.jobCardRef ? ` (${r.jobCardRef})` : ''}`,
+        m.description || m.category || '-',
+        money(m.amount),
+        m.covered >= m.amount ? 'Paid' : m.covered > 0 ? `Paid ${money(m.covered)}` : 'Unpaid',
+      ]);
+    });
+  });
+  if (materialRows.length > 0) {
+    autoTable(doc, {
+      ...base,
+      startY: doc.lastAutoTable.finalY + 22,
+      head: [['Date', 'Job', 'Materials / expenses used', 'Amount', 'Status']],
+      body: materialRows,
+      foot: [['', '', 'MATERIALS BALANCE', money(totals.materialsBalance), '']],
+      columnStyles: { 0: { cellWidth: 66 }, 3: { halign: 'right' }, 4: { cellWidth: 90 } },
+      didParseCell: (data) => {
+        if (data.section === 'foot' && data.column.index === 3) data.cell.styles.halign = 'right';
+      },
+    });
+  }
+
   // closing line: what is still owed
   let y = doc.lastAutoTable.finalY + 26;
   if (y > pageH - 80) {
     doc.addPage();
     y = 60;
   }
-  const owing = totals.balance > 0;
+  const due = totals.balance + (totals.materialsBalance || 0);
+  const owing = due > 0;
   doc.setFillColor(...(owing ? [254, 243, 224] : [220, 244, 232]));
   doc.roundedRect(40, y - 16, pageW - 80, 36, 6, 6, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(...(owing ? [180, 83, 9] : [20, 109, 76]));
-  doc.text(owing ? `Balance due: ${money(totals.balance)}` : 'This account is settled. Thank you.', 56, y + 6);
+  doc.text(owing ? `Balance due: ${money(due)}${totals.materialsBalance > 0 ? ` (includes ${money(totals.materialsBalance)} materials)` : ''}` : 'This account is settled. Thank you.', 56, y + 6);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);

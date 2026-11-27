@@ -13,7 +13,7 @@ const CATEGORIES = [
 
 // today's date in Kenya time, as YYYY-MM-DD
 const today = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const emptyForm = () => ({ date: today(), amount: '', category: 'Materials', description: '', notes: '' });
+const emptyForm = () => ({ date: today(), amount: '', category: 'Materials', description: '', notes: '', billToClient: false });
 
 
 // Money you spent on this one job. A payment can later "cover" an expense (money paid to you to refund it).
@@ -55,6 +55,9 @@ export default function JobExpensesTab({ job, onChange }) {
   const total = items.reduce((sum, e) => sum + e.amount, 0);
   const covered = items.reduce((sum, e) => sum + Math.min(e.amount, coveredOf(e)), 0);
   const toRecover = Math.max(0, total - covered);
+  const billedItems = items.filter((e) => e.billToClient);
+  const billed = billedItems.reduce((sum, e) => sum + e.amount, 0);
+  const billedLeft = billedItems.reduce((sum, e) => sum + Math.max(0, e.amount - coveredOf(e)), 0);
   const keep = (job.paid || 0) + covered - total;
 
   const statusOf = (e) => {
@@ -79,6 +82,7 @@ export default function JobExpensesTab({ job, onChange }) {
       category: e.category || 'Materials',
       description: e.description || '',
       notes: e.notes || '',
+      billToClient: !!e.billToClient,
     });
     setError('');
     setModalOpen(true);
@@ -213,6 +217,12 @@ export default function JobExpensesTab({ job, onChange }) {
         </div>
       </div>
 
+      {billed > 0 && (
+        <div className="text-sm text-slate-600" data-billed-line="1">
+          Shown to the client on the statement: <b>{formatKES(billed)}</b> ({formatKES(billedLeft)} still unpaid)
+        </div>
+      )}
+
       {loading ? (
         <div className="text-sm text-slate-400">Loading...</div>
       ) : items.length === 0 ? (
@@ -239,7 +249,10 @@ export default function JobExpensesTab({ job, onChange }) {
                   <tr key={e._id} className="border-b border-slate-50 last:border-0">
                     <td className="py-2.5 px-4 text-slate-600">{formatDate(e.date)}</td>
                     <td className="py-2.5 px-4 text-ink-800">{e.category}</td>
-                    <td className="py-2.5 px-4 text-slate-600">{e.description || '-'}</td>
+                    <td className="py-2.5 px-4 text-slate-600">
+                      {e.description || '-'}
+                      {e.billToClient && <span className="badge bg-blue-50 text-blue-700 ml-2" data-billed-badge="1">On client statement</span>}
+                    </td>
                     <td className="py-2.5 px-4 font-medium text-red-600">{formatKES(e.amount)}</td>
                     <td className="py-2.5 px-4 whitespace-nowrap">
                       <span className={`badge ${st.cls}`}>{st.text}</span>
@@ -303,6 +316,10 @@ export default function JobExpensesTab({ job, onChange }) {
             <label className="label">Notes (optional)</label>
             <textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" className="mt-0.5" checked={!!form.billToClient} onChange={(e) => setForm({ ...form, billToClient: e.target.checked })} data-bill-to-client="1" />
+            <span>Show this on the client's statement (materials the client should pay for)</span>
+          </label>
           <button disabled={saving} className="btn-primary w-full">
             {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Expense'}
           </button>
