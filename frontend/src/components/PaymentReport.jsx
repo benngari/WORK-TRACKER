@@ -42,6 +42,7 @@ export default function PaymentReport() {
       (p.allocations || []).forEach((a) => {
         const job = a.job;
         if (!job || job.deletedAt || job.client?._id !== clientId) return;
+        if (a.allocationType === 'Expense') return;
         if (a.allocationType === 'Fare' && !includeFares) return;
         out.push({
           id: a._id,

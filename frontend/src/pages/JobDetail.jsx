@@ -409,7 +409,8 @@ function OverviewTab({ job }) {
         </>
       )}
       <Row label="Spent on this job" value={formatKES(job.expensesTotal || 0)} />
-      <Row label="Received less expenses" value={formatKES((job.paid || 0) - (job.expensesTotal || 0))} />
+      <Row label="Expenses covered by payments" value={formatKES((job.allocations || []).filter((a) => a.allocationType === 'Expense').reduce((s, a) => s + a.amount, 0))} />
+      <Row label="Received less expenses" value={formatKES((job.paid || 0) + (job.allocations || []).filter((a) => a.allocationType === 'Expense').reduce((s, a) => s + a.amount, 0) - (job.expensesTotal || 0))} />
       <Row
         label="Payment basis"
         value={job.expectedPaymentOverride != null ? `Whole job - agreed total ${formatKES(job.expectedPaymentOverride)}` : 'Per day (days x rate)'}
@@ -421,7 +422,7 @@ function OverviewTab({ job }) {
         label="Paid on"
         value={
           (job.allocations || [])
-            .filter((a) => a.allocationType !== 'Fare' && a.payment && a.payment.receivedDate)
+            .filter((a) => (a.allocationType || 'Payment') === 'Payment' && a.payment && a.payment.receivedDate)
             .sort((a, b) => new Date(a.payment.receivedDate) - new Date(b.payment.receivedDate))
             .map((a) => `${formatDate(a.payment.receivedDate)} (${formatKES(a.amount)})`)
             .join(', ') || '-'
@@ -1069,17 +1070,17 @@ function PaymentsTab({ job, onChange }) {
                     )}
                     <span
                       className={`badge ${
-                        (a.allocationType || 'Payment') === 'Fare' ? 'bg-blue-50 text-blue-700' : 'bg-brand-50 text-brand-700'
+                        a.allocationType === 'Expense' ? 'bg-amber-50 text-amber-700' : (a.allocationType || 'Payment') === 'Fare' ? 'bg-blue-50 text-blue-700' : 'bg-brand-50 text-brand-700'
                       }`}
                     >
-                      {(a.allocationType || 'Payment') === 'Fare' ? 'Fare' : 'Job Payment'}
+                      {a.allocationType === 'Expense' ? 'Expense' : (a.allocationType || 'Payment') === 'Fare' ? 'Fare' : 'Job Payment'}
                     </span>
                   </div>
                   <div className="text-xs text-slate-400 mt-1">
                     {a.payment?.method} | {formatDate(a.payment?.receivedDate)}
                     {a.payment?.mpesaTransaction?.transactionCode ? ` | ${a.payment.mpesaTransaction.transactionCode}` : ''}
                   </div>
-                  {editingId === a._id && (
+                  {editingId === a._id && a.allocationType !== 'Expense' && (
                     <div className="flex gap-2 mt-2">
                       <button
                         type="button"

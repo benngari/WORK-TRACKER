@@ -26,7 +26,7 @@ exports.history = async (req, res) => {
 
     const attendanceByJob = groupBy(attendance, (a) => String(a.job));
     const paidByJob = {};
-    allocations.forEach((a) => {
+    allocations.filter((a) => a.allocationType !== 'Expense').forEach((a) => {
       const key = String(a.job);
       paidByJob[key] = (paidByJob[key] || 0) + a.amount;
     });

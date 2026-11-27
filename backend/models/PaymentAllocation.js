@@ -11,7 +11,9 @@ const allocationSchema = new mongoose.Schema(
     // Whether this money counts toward the job's callout payment, or is a
     // separate fare/transport reimbursement (never mixed into the KES/callout
     // payment calculation, per the "don't mix fare with earnings" rule).
-    allocationType: { type: String, enum: ['Payment', 'Fare'], default: 'Payment' },
+    allocationType: { type: String, enum: ['Payment', 'Fare', 'Expense'], default: 'Payment' },
+    // set only when this money covers one of the job's expenses (it never counts as job payment or fare)
+    expense: { type: mongoose.Schema.Types.ObjectId, ref: 'Expense', default: null, index: true },
     notes: { type: String, trim: true },
     clientRequestId: { type: String, trim: true }, // stops an offline retry counting the same allocation twice
   },

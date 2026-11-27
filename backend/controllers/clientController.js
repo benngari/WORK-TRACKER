@@ -27,7 +27,7 @@ exports.list = async (req, res) => {
     }
     const paidByJob = {};
     for (const a of allAllocations) {
-      if (a.allocationType === 'Fare') continue;
+      if (a.allocationType === 'Fare' || a.allocationType === 'Expense') continue;
       const key = String(a.job);
       paidByJob[key] = (paidByJob[key] || 0) + a.amount;
     }

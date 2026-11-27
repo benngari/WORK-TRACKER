@@ -3,6 +3,7 @@ const Payment = require('../models/Payment');
 const PaymentAllocation = require('../models/PaymentAllocation');
 const MpesaTransaction = require('../models/MpesaTransaction');
 const Job = require('../models/Job');
+const Expense = require('../models/Expense');
 const { computeJobFinancials } = require('./jobController');
 
 // Validate money values before saving or updating records.
@@ -173,7 +174,7 @@ exports.create = async (req, res) => {
 
 exports.allocate = async (req, res) => {
   try {
-    const { jobId, amount, notes, allocationType, clientRequestId } = req.body;
+    const { jobId, amount, notes, allocationType, clientRequestId, expenseId } = req.body;
 
     if (!isValidAmount(amount)) {
       return res.status(400).json({
@@ -224,6 +225,22 @@ exports.allocate = async (req, res) => {
       }
     }
 
+    // covering a job expense with part of this payment
+    let expenseDoc = null;
+    if (allocationType === 'Expense') {
+      expenseDoc = expenseId ? await Expense.findOne({ _id: expenseId, owner: req.user.id }) : null;
+      if (!expenseDoc) return res.status(404).json({ message: 'Expense not found' });
+      if (String(expenseDoc.job) !== String(job._id)) {
+        return res.status(400).json({ message: 'That expense belongs to a different job' });
+      }
+      const coveredRows = await PaymentAllocation.find({ owner: req.user.id, expense: expenseDoc._id }).select('amount');
+      const coveredTotal = coveredRows.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const stillUncovered = Number(expenseDoc.amount) - coveredTotal;
+      if (allocationAmount > stillUncovered) {
+        return res.status(400).json({ message: `Only KES ${Math.max(0, stillUncovered)} of this expense is still uncovered` });
+      }
+    }
+
     const existingAllocations = await PaymentAllocation.find({
       owner: req.user.id,
       payment: payment._id,
@@ -247,7 +264,8 @@ exports.allocate = async (req, res) => {
       payment: payment._id,
       job: job._id,
       amount: allocationAmount,
-      allocationType: allocationType === 'Fare' ? 'Fare' : 'Payment',
+      allocationType: allocationType === 'Fare' ? 'Fare' : allocationType === 'Expense' ? 'Expense' : 'Payment',
+      expense: expenseDoc ? expenseDoc._id : null,
       notes,
       clientRequestId,
     });
@@ -331,11 +349,19 @@ exports.updateAllocation = async (req, res) => {
         });
       }
 
+      if (allocation.allocationType === 'Expense' && allocation.expense) {
+        const expDoc = await Expense.findOne({ _id: allocation.expense, owner: req.user.id }).select('amount');
+        const sameExpense = await PaymentAllocation.find({ owner: req.user.id, expense: allocation.expense, _id: { $ne: allocation._id } }).select('amount');
+        const sameTotal = sameExpense.reduce((s, x) => s + Number(x.amount || 0), 0);
+        if (expDoc && newAmount + sameTotal > Number(expDoc.amount)) {
+          return res.status(400).json({ message: `That is more than the expense. Only KES ${Math.max(0, Number(expDoc.amount) - sameTotal)} can be covered.` });
+        }
+      }
       amountChanged = newAmount !== Number(allocation.amount);
       allocation.amount = newAmount;
     }
 
-    if (allocationType === 'Payment' || allocationType === 'Fare') {
+    if (allocation.allocationType !== 'Expense' && (allocationType === 'Payment' || allocationType === 'Fare')) {
       allocation.allocationType = allocationType;
     }
 

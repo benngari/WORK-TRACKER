@@ -31,7 +31,7 @@ async function batchComputeFinancials(jobs, ownerId) {
   for (const p of paymentRows) receivedOn[String(p._id)] = p.receivedDate;
   const paidDatesByJob = {};
   for (const a of allAllocations) {
-    if (a.allocationType === 'Fare') continue;
+    if (a.allocationType === 'Fare' || a.allocationType === 'Expense') continue;
     const when = receivedOn[String(a.payment)];
     if (!when) continue;
     (paidDatesByJob[String(a.job)] = paidDatesByJob[String(a.job)] || []).push({ date: when, amount: a.amount });
@@ -43,7 +43,7 @@ async function batchComputeFinancials(jobs, ownerId) {
     const key = String(a.job);
     if (a.allocationType === 'Fare') {
       fareByJob[key] = (fareByJob[key] || 0) + a.amount;
-    } else {
+    } else if (a.allocationType !== 'Expense') {
       paidByJob[key] = (paidByJob[key] || 0) + a.amount;
     }
   }
@@ -75,7 +75,7 @@ async function computeJobFinancials(job) {
   const jobExpenses = await Expense.find({ job: job._id, owner: job.owner }).select('amount').lean();
   const expensesTotal = jobExpenses.reduce((sum, x) => sum + x.amount, 0);
   const paid = allocations
-    .filter((a) => a.allocationType !== 'Fare')
+    .filter((a) => (a.allocationType || 'Payment') === 'Payment')
     .reduce((sum, a) => sum + a.amount, 0);
   const fareReceived = allocations
     .filter((a) => a.allocationType === 'Fare')

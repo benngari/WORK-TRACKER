@@ -14,7 +14,8 @@ const CATEGORIES = [
 const today = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const emptyForm = () => ({ date: today(), amount: '', category: 'Materials', description: '', notes: '' });
 
-// Money you spent on this one job (for example miscellaneous materials), kept separate from your general expenses list.
+// Money you spent on this one job. A payment can later "cover" an expense (money paid to you to refund it).
+// Covering an expense never changes the job's paid / outstanding / fare figures.
 export default function JobExpensesTab({ job, onChange }) {
   const toast = useToast();
   const [items, setItems] = useState([]);
@@ -24,6 +25,12 @@ export default function JobExpensesTab({ job, onChange }) {
   const [form, setForm] = useState(emptyForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [coverFor, setCoverFor] = useState(null);
+  const [payments, setPayments] = useState([]);
+  const [payId, setPayId] = useState('');
+  const [coverAmount, setCoverAmount] = useState('');
+  const [coverError, setCoverError] = useState('');
+  const [covering, setCovering] = useState(false);
 
   const load = () => {
     api
@@ -34,8 +41,25 @@ export default function JobExpensesTab({ job, onChange }) {
 
   useEffect(load, [job._id]);
 
+  const coveredBy = {};
+  (job.allocations || []).forEach((a) => {
+    if (a.allocationType === 'Expense' && a.expense) {
+      const key = String((a.expense && a.expense._id) || a.expense);
+      coveredBy[key] = (coveredBy[key] || 0) + a.amount;
+    }
+  });
+  const coveredOf = (e) => coveredBy[String(e._id)] || 0;
   const total = items.reduce((sum, e) => sum + e.amount, 0);
-  const received = job.paid || 0;
+  const covered = items.reduce((sum, e) => sum + Math.min(e.amount, coveredOf(e)), 0);
+  const toRecover = Math.max(0, total - covered);
+  const keep = (job.paid || 0) + covered - total;
+
+  const statusOf = (e) => {
+    const c = coveredOf(e);
+    if (c <= 0) return { text: 'Not covered', cls: 'bg-slate-100 text-slate-500' };
+    if (c < e.amount) return { text: 'Partly covered', cls: 'bg-amber-50 text-amber-700' };
+    return { text: 'Covered', cls: 'bg-green-50 text-green-700' };
+  };
 
   const openAdd = () => {
     setEditingId(null);
@@ -83,14 +107,48 @@ export default function JobExpensesTab({ job, onChange }) {
   const handleDelete = async (id) => {
     if (!confirm('Delete this job expense?')) return;
     try {
-      setItems((list) => list.filter((x) => x._id !== id)); // disappears instantly
       await api.delete(`/expenses/${id}`);
+      setItems((list) => list.filter((x) => x._id !== id));
       toast.success('Job expense deleted');
       load();
       onChange();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete expense');
-      load(); // put it back if the delete failed
+      load();
+    }
+  };
+
+  const openCover = (e) => {
+    setCoverFor(e);
+    setPayId('');
+    setCoverAmount('');
+    setCoverError('');
+    api.get('/payments').then((res) => setPayments(res.data.filter((p) => p.unallocated > 0)));
+  };
+
+  const pickPayment = (id) => {
+    setPayId(id);
+    const p = payments.find((x) => x._id === id);
+    if (p && coverFor) setCoverAmount(Math.min(p.unallocated, Math.max(0, coverFor.amount - coveredOf(coverFor))));
+  };
+
+  const submitCover = async () => {
+    setCovering(true);
+    setCoverError('');
+    try {
+      await api.post(`/payments/${payId}/allocate`, {
+        jobId: job._id,
+        amount: Number(coverAmount),
+        allocationType: 'Expense',
+        expenseId: coverFor._id,
+      });
+      toast.success('Expense covered');
+      setCoverFor(null);
+      onChange();
+    } catch (err) {
+      setCoverError(err.response?.data?.message || 'Failed to cover the expense');
+    } finally {
+      setCovering(false);
     }
   };
 
@@ -98,26 +156,30 @@ export default function JobExpensesTab({ job, onChange }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-slate-500">
-          Things you bought or paid for on this job, like miscellaneous materials. They also show in your main Expenses page.
+          Things you bought or paid for on this job. When you are later paid extra to refund them, use <b>Cover with payment</b>.
         </div>
         <button onClick={openAdd} className="btn-primary flex items-center gap-1.5">
           <Plus size={16} /> Add Job Expense
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="card">
-          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Spent on this job</div>
+          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Spent</div>
           <div className="text-2xl font-bold text-red-600">{formatKES(total)}</div>
           <div className="text-xs text-slate-400 mt-1">{items.length} record(s)</div>
         </div>
         <div className="card">
-          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Payments received</div>
-          <div className="text-2xl font-bold text-green-700">{formatKES(received)}</div>
+          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Covered by payments</div>
+          <div className="text-2xl font-bold text-green-700">{formatKES(covered)}</div>
         </div>
         <div className="card">
-          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Received less expenses</div>
-          <div className={`text-2xl font-bold ${received - total < 0 ? 'text-red-600' : 'text-ink-900'}`}>{formatKES(received - total)}</div>
+          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Still to recover</div>
+          <div className="text-2xl font-bold text-amber-600">{formatKES(toRecover)}</div>
+        </div>
+        <div className="card">
+          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">You keep after expenses</div>
+          <div className={`text-2xl font-bold ${keep < 0 ? 'text-red-600' : 'text-ink-900'}`}>{formatKES(keep)}</div>
         </div>
       </div>
 
@@ -134,26 +196,37 @@ export default function JobExpensesTab({ job, onChange }) {
                 <th className="py-2.5 px-4">Category</th>
                 <th className="py-2.5 px-4">What it was</th>
                 <th className="py-2.5 px-4">Amount</th>
+                <th className="py-2.5 px-4">Cover</th>
                 <th className="py-2.5 px-4"></th>
               </tr>
             </thead>
             <tbody>
-              {items.map((e) => (
-                <tr key={e._id} className="border-b border-slate-50 last:border-0">
-                  <td className="py-2.5 px-4 text-slate-600">{formatDate(e.date)}</td>
-                  <td className="py-2.5 px-4 text-ink-800">{e.category}</td>
-                  <td className="py-2.5 px-4 text-slate-600">{e.description || '-'}</td>
-                  <td className="py-2.5 px-4 font-medium text-red-600">{formatKES(e.amount)}</td>
-                  <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                    <button onClick={() => openEdit(e)} className="text-slate-400 hover:text-brand-600 mr-3">
-                      <Pencil size={15} />
-                    </button>
-                    <button onClick={() => handleDelete(e._id)} className="text-slate-300 hover:text-red-500">
-                      <Trash2 size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {items.map((e) => {
+                const st = statusOf(e);
+                const left = Math.max(0, e.amount - coveredOf(e));
+                return (
+                  <tr key={e._id} className="border-b border-slate-50 last:border-0">
+                    <td className="py-2.5 px-4 text-slate-600">{formatDate(e.date)}</td>
+                    <td className="py-2.5 px-4 text-ink-800">{e.category}</td>
+                    <td className="py-2.5 px-4 text-slate-600">{e.description || '-'}</td>
+                    <td className="py-2.5 px-4 font-medium text-red-600">{formatKES(e.amount)}</td>
+                    <td className="py-2.5 px-4 whitespace-nowrap">
+                      <span className={`badge ${st.cls}`}>{st.text}</span>
+                      {left > 0 && (
+                        <button onClick={() => openCover(e)} className="text-brand-600 text-xs font-medium ml-2">Cover with payment</button>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <button onClick={() => openEdit(e)} className="text-slate-400 hover:text-brand-600 mr-3">
+                        <Pencil size={15} />
+                      </button>
+                      <button onClick={() => handleDelete(e._id)} className="text-slate-300 hover:text-red-500">
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -190,6 +263,37 @@ export default function JobExpensesTab({ job, onChange }) {
             {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Expense'}
           </button>
         </form>
+      </Modal>
+
+      <Modal open={!!coverFor} onClose={() => setCoverFor(null)} title="Cover expense with a payment">
+        {coverFor && (
+          <div className="space-y-3">
+            {coverError && <div className="text-sm bg-red-50 text-red-600 rounded-lg px-3 py-2">{coverError}</div>}
+            <div className="text-sm text-slate-600">
+              {coverFor.description || coverFor.category} - {formatKES(coverFor.amount)} (still to cover {formatKES(Math.max(0, coverFor.amount - coveredOf(coverFor)))})
+            </div>
+            <div>
+              <label className="label">Payment with money left</label>
+              <select className="input" value={payId} onChange={(e) => pickPayment(e.target.value)}>
+                <option value="">Select a payment...</option>
+                {payments.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.mpesaTransaction?.transactionCode || p.method} - {formatKES(p.unallocated)} left ({formatDate(p.receivedDate)})
+                  </option>
+                ))}
+              </select>
+              {payments.length === 0 && <div className="text-xs text-slate-400 mt-1">No payment has money left. Add the payment first, then come back.</div>}
+            </div>
+            <div>
+              <label className="label">Amount to use (KES)</label>
+              <input type="number" min="0" step="any" className="input" value={coverAmount} disabled={!payId} onChange={(e) => setCoverAmount(e.target.value)} />
+            </div>
+            <button type="button" disabled={!payId || !(Number(coverAmount) > 0) || covering} onClick={submitCover} className="btn-primary w-full">
+              {covering ? 'Saving...' : 'Cover expense'}
+            </button>
+            <div className="text-xs text-slate-400">This does not change what the client has paid for the job.</div>
+          </div>
+        )}
       </Modal>
     </div>
   );

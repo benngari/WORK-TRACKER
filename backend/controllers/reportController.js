@@ -194,7 +194,7 @@ exports.clientProfit = async (req, res) => {
       const row = jobRow[String(al.job)];
       if (!row) continue;
       if (al.allocationType === 'Fare') row.fareReceived += al.amount;
-      else row.paid += al.amount;
+      else if (al.allocationType !== 'Expense') row.paid += al.amount;
     }
 
     const rows = Object.values(rowsByClient)
