@@ -11,7 +11,7 @@ const jobSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['Open', 'In Progress', 'Completed', 'Cancelled'],
-      default: 'Open',
+      default: 'Completed', // filled in at the end of the day, so a new job starts as completed
     },
     rate: { type: Number, required: true, default: 1500 }, // KES per callout/day for this job
     // Expected payment can be auto-calculated from attendance count * rate,

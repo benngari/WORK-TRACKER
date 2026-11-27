@@ -54,6 +54,7 @@ app.use('/api/search', require('./routes/search'));
 app.use('/api/backup', require('./routes/backup'));
 app.use('/api/expenses', require('./routes/expenses'));
 app.use('/api/audit', require('./routes/audit'));
+app.use('/api/profit', require('./routes/profit'));
 app.use('/api/income', require('./routes/income'));
 
 app.use((req, res) => {

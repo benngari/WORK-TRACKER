@@ -4,6 +4,7 @@ import api from '../api/axios';
 import Modal from './Modal.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatKES, formatDate } from '../utils/format.js';
+import { compressImage } from '../utils/compressImage.js';
 
 const CATEGORIES = [
   'Materials', 'Transport', 'Tools & Equipment', 'Airtime & Data',
@@ -13,6 +14,7 @@ const CATEGORIES = [
 // today's date in Kenya time, as YYYY-MM-DD
 const today = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const emptyForm = () => ({ date: today(), amount: '', category: 'Materials', description: '', notes: '' });
+
 
 // Money you spent on this one job. A payment can later "cover" an expense (money paid to you to refund it).
 // Covering an expense never changes the job's paid / outstanding / fare figures.
@@ -31,6 +33,7 @@ export default function JobExpensesTab({ job, onChange }) {
   const [coverAmount, setCoverAmount] = useState('');
   const [coverError, setCoverError] = useState('');
   const [covering, setCovering] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState('');
 
   const load = () => {
     api
@@ -118,6 +121,33 @@ export default function JobExpensesTab({ job, onChange }) {
     }
   };
 
+  const addPhoto = async (e, file) => {
+    if (!file) return;
+    setPhotoBusy(e._id);
+    try {
+      const small = await compressImage(file);
+      const fd = new FormData();
+      fd.append('file', small);
+      const { data } = await api.post(`/expenses/${e._id}/receipt`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setItems((list) => list.map((x) => (x._id === e._id ? { ...x, receiptUrl: data.receiptUrl } : x)));
+      toast.success('Receipt photo saved');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not upload the photo - check your signal and try again');
+    } finally {
+      setPhotoBusy('');
+    }
+  };
+
+  const removePhoto = async (e) => {
+    if (!confirm('Remove this receipt photo?')) return;
+    try {
+      await api.delete(`/expenses/${e._id}/receipt`);
+      setItems((list) => list.map((x) => (x._id === e._id ? { ...x, receiptUrl: '' } : x)));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not remove the photo');
+    }
+  };
+
   const openCover = (e) => {
     setCoverFor(e);
     setPayId('');
@@ -197,6 +227,7 @@ export default function JobExpensesTab({ job, onChange }) {
                 <th className="py-2.5 px-4">What it was</th>
                 <th className="py-2.5 px-4">Amount</th>
                 <th className="py-2.5 px-4">Cover</th>
+                <th className="py-2.5 px-4">Receipt</th>
                 <th className="py-2.5 px-4"></th>
               </tr>
             </thead>
@@ -214,6 +245,19 @@ export default function JobExpensesTab({ job, onChange }) {
                       <span className={`badge ${st.cls}`}>{st.text}</span>
                       {left > 0 && (
                         <button onClick={() => openCover(e)} className="text-brand-600 text-xs font-medium ml-2">Cover with payment</button>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-4 whitespace-nowrap" data-receipt-cell="1">
+                      {e.receiptUrl ? (
+                        <>
+                          <a href={e.receiptUrl} target="_blank" rel="noreferrer" className="text-brand-600 text-xs font-medium">View photo</a>
+                          <button onClick={() => removePhoto(e)} className="text-slate-400 hover:text-red-500 text-xs ml-2">Remove</button>
+                        </>
+                      ) : (
+                        <label className="text-brand-600 text-xs font-medium cursor-pointer">
+                          {photoBusy === e._id ? 'Uploading...' : 'Add photo'}
+                          <input type="file" accept="image/*" capture="environment" className="hidden" disabled={photoBusy === e._id} onChange={(ev) => addPhoto(e, ev.target.files && ev.target.files[0])} />
+                        </label>
                       )}
                     </td>
                     <td className="py-2.5 px-4 text-right whitespace-nowrap">

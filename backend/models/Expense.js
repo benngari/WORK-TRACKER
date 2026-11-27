@@ -20,6 +20,8 @@ const expenseSchema = new mongoose.Schema(
     description: { type: String, trim: true },
     job: { type: mongoose.Schema.Types.ObjectId, ref: 'Job', default: null }, // set when the expense belongs to one job
     notes: { type: String, trim: true },
+    receiptUrl: { type: String, trim: true }, // photo of the receipt
+    receiptPublicId: { type: String, trim: true },
     clientRequestId: { type: String, trim: true }, // stops an offline retry creating a duplicate
   },
   { timestamps: true }

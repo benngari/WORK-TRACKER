@@ -427,6 +427,33 @@ function PasteParseModal({ open, onClose, onSaved }) {
   );
 }
 
+function suggestJobs(jobs, tx) {
+  const amount = Number((tx && (tx.amount || tx.unallocatedAmount)) || 0);
+  const words = String((tx && tx.sender) || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  return (jobs || [])
+    .filter((j) => (j.outstanding || 0) > 0)
+    .map((j) => {
+      let score = 0;
+      const why = [];
+      if (amount > 0 && j.outstanding === amount) {
+        score += 4;
+        why.push('same as the amount owed');
+      } else if (amount > 0 && j.rate > 0 && amount % j.rate === 0 && amount <= j.outstanding) {
+        score += 2;
+        why.push(`${amount / j.rate} day(s) at the rate`);
+      }
+      const names = `${(j.client && j.client.name) || ''} ${(j.client && j.client.contactPerson) || ''}`.toLowerCase();
+      if (words.some((w) => names.includes(w))) {
+        score += 3;
+        why.push('name matches the sender');
+      }
+      return { job: j, score, why };
+    })
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score || b.job.outstanding - a.job.outstanding)
+    .slice(0, 3);
+}
+
 function AllocateModal({ open, onClose, tx, onSaved }) {
   const [jobs, setJobs] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -468,6 +495,25 @@ function AllocateModal({ open, onClose, tx, onSaved }) {
       <div className="space-y-3">
         <div>
           <label className="label">Job</label>
+          {suggestJobs(jobs, tx).length > 0 && (
+            <div data-job-suggestions="1" className="mb-2 space-y-1">
+              <div className="text-xs text-slate-400">Suggested - tap to choose</div>
+              {suggestJobs(jobs, tx).map((s) => (
+                <button
+                  key={s.job._id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedJob(s.job._id);
+                    setAmount(Math.min(Number(tx.unallocatedAmount ?? tx.amount) || 0, s.job.outstanding));
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-lg border text-sm ${selectedJob === s.job._id ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}
+                >
+                  <div className="font-medium text-ink-900">{s.job.client?.name} - {siteLabel(s.job.site)}</div>
+                  <div className="text-xs text-slate-500">{formatKES(s.job.outstanding)} owed - {s.why.join(', ')}</div>
+                </button>
+              ))}
+            </div>
+          )}
           <select className="input" value={selectedJob} onChange={(e) => setSelectedJob(e.target.value)}>
             <option value="">Select job...</option>
             {jobs.map((j) => (

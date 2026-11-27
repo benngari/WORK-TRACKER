@@ -160,7 +160,7 @@ function RepeatJobModal({ job, onClose, onDone }) {
         jobCardRef: job.jobCardRef,
         jobType: job.jobType,
         description: job.description,
-        status: 'Open',
+        status: 'Completed', // repeat job
         rate: job.rate,
         paymentDueDate: '',
       });
@@ -474,6 +474,12 @@ function AttendanceTab({ job, onChange }) {
     });
   const setFareLeg = (i, patch) => updateLegs((legs) => legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const addFareLeg = () => updateLegs((legs) => [...legs, { amount: '', note: '' }]);
+  // usual trips saved in Settings: one tap adds a fare part
+  const [fareTrips, setFareTrips] = useState([]);
+  useEffect(() => {
+    api.get('/settings').then((res) => setFareTrips(res.data.fareTrips || [])).catch(() => {});
+  }, []);
+  const addTrip = (t) => updateLegs((legs) => [...legs.filter((l) => !(l.amount === '' && !l.note)), { amount: t.amount, note: t.label }]);
   const removeFareLeg = (i) => updateLegs((legs) => legs.filter((_, j) => j !== i));
 
   // one record for the day, or one record for each site visited - depending on how you want to count it
@@ -825,6 +831,15 @@ function AttendanceTab({ job, onChange }) {
                     )}
                   </div>
                 ))}
+                {fareTrips.length > 0 && (
+                  <div data-fare-presets="1" className="flex flex-wrap gap-2">
+                    {fareTrips.map((t, i) => (
+                      <button key={i} type="button" onClick={() => addTrip(t)} className="px-2.5 py-1 rounded-full text-xs border border-slate-200 text-slate-600">
+                        {t.label} {t.amount}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button type="button" onClick={addFareLeg} className="text-brand-600 text-xs font-medium">+ Add another fare</button>
                 <div className="text-sm text-ink-800">Total: {formatKES(sumLegs(form.fareLegs))}</div>
               </div>

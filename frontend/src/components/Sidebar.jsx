@@ -5,6 +5,7 @@ import {
   AlertCircle, FileText, CalendarDays, BarChart3, Archive, Trash2, Settings, Wallet,
   Receipt, FileSpreadsheet, ScrollText, Activity, PiggyBank,
 } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import api from '../api/axios';
 
 const navItems = [
@@ -21,6 +22,7 @@ const navItems = [
   { to: '/statement', label: 'Client Statement', icon: FileSpreadsheet },
   { to: '/documents', label: 'Job Cards / Documents', icon: FileText },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  { to: '/profit', label: 'Monthly Profit', icon: TrendingUp },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/historical', label: 'Historical Records', icon: Archive },
   { to: '/trash', label: 'Trash', icon: Trash2 },

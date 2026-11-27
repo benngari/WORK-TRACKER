@@ -37,7 +37,13 @@ export default function SettingsPage() {
     setSaving(true);
     setSaved(false);
     try {
-      const { data } = await api.put('/settings', { defaultRate: settings.defaultRate, currency: settings.currency });
+      const { data } = await api.put('/settings', {
+        defaultRate: settings.defaultRate,
+        currency: settings.currency,
+        monthlyTarget: Number(settings.monthlyTarget) || 0,
+        overdueDays: Number(settings.overdueDays) || 30,
+        fareTrips: (settings.fareTrips || []).filter((t) => t.label && Number(t.amount) > 0).map((t) => ({ label: String(t.label).trim(), amount: Number(t.amount) })),
+      });
       setSettings(data);
       setCurrency(data.currency);
       setSaved(true);
@@ -98,6 +104,30 @@ export default function SettingsPage() {
           <p className="text-xs text-slate-400 mt-1">
             Applies everywhere amounts are shown across the app, right after you save.
           </p>
+        </div>
+        <div data-my-numbers="1" className="space-y-3 border-t border-slate-100 pt-4">
+          <div>
+            <label className="label">Monthly goal (KES)</label>
+            <input type="number" min="0" className="input" value={settings.monthlyTarget || ''} onChange={(e) => setSettings({ ...settings, monthlyTarget: Number(e.target.value) })} placeholder="0 = no goal" />
+            <p className="text-xs text-slate-400 mt-1">Counts job payments plus other income received in the month.</p>
+          </div>
+          <div>
+            <label className="label">Call a job overdue when unpaid for (days)</label>
+            <input type="number" min="1" className="input" value={settings.overdueDays || 30} onChange={(e) => setSettings({ ...settings, overdueDays: Number(e.target.value) })} />
+            <p className="text-xs text-slate-400 mt-1">Counted from the last visit, even when no due date was set.</p>
+          </div>
+          <div>
+            <label className="label">Usual fare trips</label>
+            {(settings.fareTrips || []).map((t, i) => (
+              <div key={i} className="flex items-center gap-2 mb-2">
+                <input className="input flex-1" placeholder="Town to Thika" value={t.label || ''} onChange={(e) => setSettings((s) => ({ ...s, fareTrips: s.fareTrips.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) }))} />
+                <input type="number" min="0" className="input w-24" placeholder="KES" value={t.amount || ''} onChange={(e) => setSettings((s) => ({ ...s, fareTrips: s.fareTrips.map((x, j) => (j === i ? { ...x, amount: Number(e.target.value) } : x)) }))} />
+                <button type="button" className="text-slate-400 hover:text-red-500 px-1" aria-label="Remove trip" onClick={() => setSettings((s) => ({ ...s, fareTrips: s.fareTrips.filter((_, j) => j !== i) }))}>x</button>
+              </div>
+            ))}
+            <button type="button" className="text-brand-600 text-xs font-medium" onClick={() => setSettings((s) => ({ ...s, fareTrips: [...(s.fareTrips || []), { label: '', amount: 0 }] }))}>+ Add a usual trip</button>
+            <p className="text-xs text-slate-400 mt-1">They show as one-tap buttons when you add a fare to a visit.</p>
+          </div>
         </div>
         {saved && <div className="text-sm bg-brand-50 text-brand-700 rounded-lg px-3 py-2">Settings saved.</div>}
         <button disabled={saving} className="btn-primary w-full">{saving ? 'Saving...' : 'Save Settings'}</button>

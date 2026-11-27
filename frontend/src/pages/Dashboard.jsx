@@ -6,6 +6,7 @@ import {
 import api from '../api/axios';
 import { DashboardSkeleton } from '../components/Skeletons.jsx';
 import StatCard from '../components/StatCard.jsx';
+import GoalCard from '../components/GoalCard.jsx';
 import OnboardingChecklist from '../components/OnboardingChecklist.jsx';
 import OtherIncomeCard from '../components/OtherIncomeCard.jsx';
 import { MapPin } from 'lucide-react';
@@ -64,6 +65,8 @@ export default function Dashboard() {
       </div>
 
       <OtherIncomeCard />
+
+      <GoalCard />
 
       {showMap && (
         <Suspense fallback={<div className="card text-sm text-slate-400">Loading map...</div>}>

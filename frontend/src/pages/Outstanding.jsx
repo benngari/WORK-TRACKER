@@ -111,7 +111,7 @@ export default function Outstanding() {
                   <td className="py-2.5 px-4 text-slate-600">{formatDate(r.lastAttendance)}</td>
                   <td className="py-2.5 px-4">
                     {r.isOverdue ? (
-                      <span className="text-red-600 font-medium">{formatDate(r.paymentDueDate)} - Overdue</span>
+                      <span className="text-red-600 font-medium">{r.paymentDueDate ? `${formatDate(r.paymentDueDate)} - ` : ''}{r.overdueReason || 'Overdue'}</span>
                     ) : (
                       <span className="text-slate-600">{formatDate(r.paymentDueDate)}</span>
                     )}

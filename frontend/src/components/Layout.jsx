@@ -18,6 +18,7 @@ const titles = {
   '/documents': 'Job Cards / Documents',
   '/calendar': 'Calendar',
   '/reports': 'Reports',
+  '/profit': 'Monthly Profit',
   '/historical': 'Historical Records',
   '/trash': 'Trash',
   '/audit': 'Audit Log',

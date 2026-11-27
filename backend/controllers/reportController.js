@@ -48,8 +48,22 @@ exports.ledger = async (req, res) => {
   }
 };
 
+const Settings = require('../models/Settings');
+
+// a job is overdue when its due date has passed, or when it has gone unpaid for more than N days since the last visit
+async function getOverdueDays(ownerId) {
+  const s = await Settings.findOne({ owner: ownerId }).select('overdueDays').lean();
+  return (s && s.overdueDays) || 30;
+}
+const waitedLong = (job, days) => {
+  const times = (job.attendance || []).map((a) => new Date(a.date).getTime()).filter((t) => !Number.isNaN(t));
+  if (!times.length) return false;
+  return Math.floor((Date.now() - Math.max(...times)) / 86400000) > days;
+};
+
 exports.outstanding = async (req, res) => {
   try {
+    const overdueDays = await getOverdueDays(req.user.id); // outstanding
     const jobs = await Job.find({ owner: req.user.id, deletedAt: null }).populate('client').populate('site').lean();
     const withFinancials = await batchComputeFinancials(jobs, req.user.id);
     const now = new Date();
@@ -62,7 +76,9 @@ exports.outstanding = async (req, res) => {
         const daysOutstanding = lastAttendance
           ? Math.floor((Date.now() - new Date(lastAttendance).getTime()) / (1000 * 60 * 60 * 24))
           : null;
-        const isOverdue = Boolean(job.paymentDueDate && new Date(job.paymentDueDate) < now);
+        const dueDatePassed = Boolean(job.paymentDueDate && new Date(job.paymentDueDate) < now);
+        const waitedTooLong = daysOutstanding !== null && daysOutstanding > overdueDays;
+        const isOverdue = dueDatePassed || waitedTooLong;
         return {
           jobId: job._id,
           client: job.client?.name,
@@ -79,11 +95,13 @@ exports.outstanding = async (req, res) => {
           paymentDueDate: job.paymentDueDate,
           daysOutstanding,
           isOverdue,
+          overdueReason: dueDatePassed ? 'Past due date' : waitedTooLong ? `Unpaid ${daysOutstanding} days` : null,
           status: job.paymentStatus,
         };
       })
       .sort((a, b) => {
         if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+        if (a.isOverdue && (b.daysOutstanding || 0) !== (a.daysOutstanding || 0)) return (b.daysOutstanding || 0) - (a.daysOutstanding || 0); // oldest first
         return b.outstanding - a.outstanding;
       });
 
@@ -95,12 +113,13 @@ exports.outstanding = async (req, res) => {
 
 exports.overdueSummary = async (req, res) => {
   try {
+    const overdueDays = await getOverdueDays(req.user.id); // summary
     const jobs = await Job.find({ owner: req.user.id, deletedAt: null }).lean();
     const withFinancials = await batchComputeFinancials(jobs, req.user.id);
     const now = new Date();
 
     const overdue = withFinancials.filter(
-      (job) => job.outstanding > 0 && job.paymentDueDate && new Date(job.paymentDueDate) < now
+      (job) => job.outstanding > 0 && ((job.paymentDueDate && new Date(job.paymentDueDate) < now) || waitedLong(job, overdueDays))
     );
 
     res.json({

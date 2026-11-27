@@ -1,11 +1,44 @@
 const crudFactory = require('../utils/crudFactory');
 const Expense = require('../models/Expense');
+const { cloudinary } = require('../config/cloudinary');
 const PaymentAllocation = require('../models/PaymentAllocation');
 
 const base = crudFactory(Expense, { sort: { date: -1 }, lean: true });
 
 module.exports = {
   ...base,
+  // receipt photo: kept on the expense so you can prove what you bought
+  addReceipt: async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: 'No photo uploaded' });
+      const exp = await Expense.findOne({ _id: req.params.id, owner: req.user.id });
+      if (!exp) return res.status(404).json({ message: 'Expense not found' });
+      if (exp.receiptPublicId) {
+        try { await cloudinary.uploader.destroy(exp.receiptPublicId); } catch (e) { /* clearing the old photo is best effort */ }
+      }
+      exp.receiptUrl = req.file.path;
+      exp.receiptPublicId = req.file.filename;
+      await exp.save();
+      return res.json(exp);
+    } catch (err) {
+      return res.status(500).json({ message: 'Failed to save the photo', error: err.message });
+    }
+  },
+  removeReceipt: async (req, res) => {
+    try {
+      const exp = await Expense.findOne({ _id: req.params.id, owner: req.user.id });
+      if (!exp) return res.status(404).json({ message: 'Expense not found' });
+      if (exp.receiptPublicId) {
+        try { await cloudinary.uploader.destroy(exp.receiptPublicId); } catch (e) { /* best effort */ }
+      }
+      exp.receiptUrl = '';
+      exp.receiptPublicId = '';
+      await exp.save();
+      return res.json(exp);
+    } catch (err) {
+      return res.status(500).json({ message: 'Failed to remove the photo', error: err.message });
+    }
+  },
   // an expense that payments already cover cannot be deleted, or made smaller than what is covered
   remove: async (req, res) => {
     try {

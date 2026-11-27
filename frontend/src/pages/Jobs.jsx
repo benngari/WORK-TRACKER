@@ -13,7 +13,7 @@ import { postChain, newObjectId } from '../utils/offlineQueue.js';
 
 const emptyForm = {
   client: '', site: '', jobCardRef: '', jobType: '', description: '',
-  status: 'Open', rate: 1500, paymentDueDate: '', notes: '',
+  status: 'Completed', rate: 1500, paymentDueDate: '', notes: '',
   date: new Date().toISOString().slice(0, 10), fare: 0,
 };
 
@@ -529,7 +529,7 @@ function RepeatJobModal({ job, onClose, onDone }) {
             jobCardRef: job.jobCardRef,
             jobType: job.jobType,
             description: job.description,
-            status: 'Open',
+            status: 'Completed', // repeated job
             rate: job.rate,
             paymentDueDate: '',
           },
