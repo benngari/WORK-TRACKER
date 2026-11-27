@@ -10,6 +10,7 @@ const attendanceSchema = new mongoose.Schema(
     shift: { type: String, enum: ['Day', 'Night'], default: 'Day' },
     rate: { type: Number, required: true }, // callout rate applied for this specific date
     fare: { type: Number, default: 0 }, // transport cost for this attendance (tracked separately from earnings)
+    fareLegs: [{ _id: false, amount: { type: Number, default: 0 }, note: { type: String, trim: true } }], // parts of the fare; fare = their total
     notes: { type: String, trim: true },
     clientRequestId: { type: String, trim: true }, // stops an offline retry creating a duplicate
     // sites visited for this record (only used for jobs that cover several sites)

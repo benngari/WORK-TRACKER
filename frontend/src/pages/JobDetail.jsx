@@ -414,6 +414,7 @@ function OverviewTab({ job }) {
         label="Payment basis"
         value={job.expectedPaymentOverride != null ? `Whole job - agreed total ${formatKES(job.expectedPaymentOverride)}` : 'Per day (days x rate)'}
       />
+      <Row label="Fares spent / reimbursed" value={`${formatKES(faresSpent(job))} / ${formatKES(job.fareReceived || 0)}`} />
       <Row label="Status" value={job.status} />
       <Row label="Payment Due Date" value={formatDate(job.paymentDueDate)} />
       <Row
@@ -464,12 +465,22 @@ function AttendanceTab({ job, onChange }) {
   const [visitedSites, setVisitedSites] = useState([]);
   const [siteMode, setSiteMode] = useState(job.multiSiteMode || 'oneDay');
 
+  // several fares for one visit: the parts are kept in fareLegs, fare is always their total
+  const updateLegs = (fn) =>
+    setForm((f) => {
+      const legs = fn(f.fareLegs || []);
+      return { ...f, fareLegs: legs, fare: sumLegs(legs) };
+    });
+  const setFareLeg = (i, patch) => updateLegs((legs) => legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const addFareLeg = () => updateLegs((legs) => [...legs, { amount: '', note: '' }]);
+  const removeFareLeg = (i) => updateLegs((legs) => legs.filter((_, j) => j !== i));
+
   // one record for the day, or one record for each site visited - depending on how you want to count it
   const recordsFor = (base) => {
     if (!hasExtraSites) return [base];
     const picked = visitedSites.length ? visitedSites : [jobSiteIds[0]];
     if (picked.length === 1 || siteMode === 'oneDay') return [{ ...base, sites: picked }];
-    return picked.map((siteId, i) => ({ ...base, sites: [siteId], fare: i === 0 ? base.fare : 0 }));
+    return picked.map((siteId, i) => ({ ...base, sites: [siteId], fare: i === 0 ? base.fare : 0, fareLegs: i === 0 ? base.fareLegs : [] }));
   };
   const timersRef = useRef({});
 
@@ -499,6 +510,7 @@ function AttendanceTab({ job, onChange }) {
       shift: a.shift || 'Day',
       rate: a.rate,
       fare: a.fare || 0,
+      fareLegs: a.fareLegs && a.fareLegs.length ? a.fareLegs.map((l) => ({ amount: l.amount, note: l.note || '' })) : a.fare > 0 ? [{ amount: a.fare, note: '' }] : [],
       notes: a.notes || '',
     });
     setFareNeeded((a.fare || 0) > 0);
@@ -535,7 +547,8 @@ function AttendanceTab({ job, onChange }) {
             date,
             rate: form.rate,
             shift: form.shift,
-            fare: fareNeeded ? form.fare : 0,
+            fare: fareNeeded ? sumLegs(cleanLegs(form.fareLegs)) || Number(form.fare) || 0 : 0,
+            fareLegs: fareNeeded ? cleanLegs(form.fareLegs) : [],
             notes: form.notes,
           });
           for (const record of records) await postOrQueue('/attendance', record);
@@ -551,7 +564,8 @@ function AttendanceTab({ job, onChange }) {
       return;
     }
 
-    const payload = { ...form, fare: fareNeeded ? form.fare : 0 };
+    const legsClean = fareNeeded ? cleanLegs(form.fareLegs) : [];
+    const payload = { ...form, fare: fareNeeded ? sumLegs(legsClean) || Number(form.fare) || 0 : 0, fareLegs: legsClean };
     try {
       if (editingId) {
         await api.put(`/attendance/${editingId}`, payload);
@@ -626,7 +640,12 @@ function AttendanceTab({ job, onChange }) {
                 <td className="py-2 px-4 text-slate-500">{formatKES(a.rate)}</td>
                 <td className="py-2 px-4">
                   {a.fare > 0 ? (
-                    <span className="text-ink-800">Yes - {formatKES(a.fare)}</span>
+                    <>
+                      <span className="text-ink-800">Yes - {formatKES(a.fare)}</span>
+                      {(a.fareLegs || []).length > 1 && (
+                        <div data-fare-parts="1" className="text-xs text-slate-500">{a.fareLegs.map((l) => `${l.note || 'Fare'} ${l.amount}`).join(' + ')}</div>
+                      )}
+                    </>
                   ) : (
                     <span className="text-slate-400">No</span>
                   )}
@@ -773,20 +792,40 @@ function AttendanceTab({ job, onChange }) {
                 checked={fareNeeded}
                 onChange={(e) => {
                   setFareNeeded(e.target.checked);
-                  if (!e.target.checked) setForm({ ...form, fare: 0 });
+                  if (e.target.checked) {
+                    if (!(form.fareLegs || []).length) setForm({ ...form, fareLegs: [{ amount: form.fare || '', note: '' }] });
+                  } else setForm({ ...form, fare: 0, fareLegs: [] });
                 }}
               />
               Was fare needed for {bulkMode ? 'these visits' : 'this job'}?
             </label>
             {fareNeeded && (
-              <div>
-                <label className="label">Fare Amount (KES{bulkMode ? ' per visit' : ''})</label>
-                <input
-                  type="number"
-                  className="input"
-                  value={form.fare}
-                  onChange={(e) => setForm({ ...form, fare: Number(e.target.value) })}
-                />
+              <div data-fare-legs="1" className="space-y-2">
+                <label className="label">Fare{bulkMode ? ' per visit' : ''} (KES) - add each part of the trip</label>
+                {(form.fareLegs || []).map((leg, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      className="input w-28"
+                      placeholder="Amount"
+                      value={leg.amount}
+                      onChange={(e) => setFareLeg(i, { amount: e.target.value })}
+                    />
+                    <input
+                      type="text"
+                      className="input flex-1"
+                      placeholder="Where to? (optional)"
+                      value={leg.note || ''}
+                      onChange={(e) => setFareLeg(i, { note: e.target.value })}
+                    />
+                    {(form.fareLegs || []).length > 1 && (
+                      <button type="button" onClick={() => removeFareLeg(i)} className="text-slate-400 hover:text-red-500 px-1" aria-label="Remove fare">x</button>
+                    )}
+                  </div>
+                ))}
+                <button type="button" onClick={addFareLeg} className="text-brand-600 text-xs font-medium">+ Add another fare</button>
+                <div className="text-sm text-ink-800">Total: {formatKES(sumLegs(form.fareLegs))}</div>
               </div>
             )}
           </div>
@@ -810,8 +849,22 @@ function AttendanceTab({ job, onChange }) {
   );
 }
 
+function sumLegs(legs) {
+  return (legs || []).reduce((s, l) => s + (Number(l && l.amount) || 0), 0);
+}
+
+function cleanLegs(legs) {
+  return (legs || [])
+    .map((l) => ({ amount: Number(l && l.amount) || 0, note: String((l && l.note) || '').trim() }))
+    .filter((l) => l.amount > 0);
+}
+
+function faresSpent(job) {
+  return (job.attendance || []).reduce((s, a) => s + (Number(a.fare) || 0), 0);
+}
+
 function emptyAttendanceForm(rate) {
-  return { date: '', startTime: '', endTime: '', shift: 'Day', rate, fare: 0, notes: '' };
+  return { date: '', startTime: '', endTime: '', shift: 'Day', rate, fare: 0, fareLegs: [], notes: '' };
 }
 
 function PaymentsTab({ job, onChange }) {
