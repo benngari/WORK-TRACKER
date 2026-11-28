@@ -5,5 +5,8 @@ const auth = require('../middleware/auth');
 
 router.use(auth);
 router.get('/', ctrl.monthly);
+router.get('/ranking', ctrl.ranking);
+router.get('/today', ctrl.today);
+router.get('/year', ctrl.year);
 
 module.exports = router;

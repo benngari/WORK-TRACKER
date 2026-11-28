@@ -12,6 +12,7 @@ export default function Topbar({ title, onMenuClick }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null);
   const [searching, setSearching] = useState(false);
+  const [mobileSearch, setMobileSearch] = useState(false);
 
   // search as you type (waits 300 ms after you stop typing)
   useEffect(() => {
@@ -47,7 +48,7 @@ export default function Topbar({ title, onMenuClick }) {
 
   return (
     <header className="no-print bg-white border-b border-slate-100 sticky top-0 z-20">
-      <div className="flex items-center justify-between px-4 lg:px-6 py-3 gap-4">
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between px-4 lg:px-6 py-3 gap-4">
         <div className="flex items-center gap-3">
           <button className="lg:hidden text-slate-500" onClick={onMenuClick}>
             <Menu size={22} />
@@ -55,7 +56,7 @@ export default function Topbar({ title, onMenuClick }) {
           <h1 className="text-lg font-semibold text-ink-900">{title}</h1>
         </div>
 
-        <div className="flex-1 max-w-md relative hidden sm:block">
+        <div className={`${mobileSearch ? 'order-last basis-full block' : 'hidden'} sm:order-none sm:basis-auto sm:block flex-1 max-w-md relative`} data-search-box="1">
           <form onSubmit={handleSearch} className="relative">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -64,18 +65,22 @@ export default function Topbar({ title, onMenuClick }) {
                 setQ(e.target.value);
                 if (!e.target.value) setResults(null);
               }}
-              placeholder="Search clients, sites, jobs, M-PESA codes..."
+              placeholder="Search clients, jobs, payments, expenses, amounts..."
+              autoFocus={mobileSearch}
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </form>
           {results && (
             <div className="absolute mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-96 overflow-y-auto z-30">
-              <SearchResults results={results} onSelect={() => setResults(null)} navigate={navigate} />
+              <SearchResults results={results} onSelect={() => { setResults(null); setMobileSearch(false); }} navigate={navigate} />
             </div>
           )}
         </div>
 
         <div className="flex items-center gap-3">
+          <button type="button" className="sm:hidden text-slate-500" onClick={() => setMobileSearch((v) => !v)} aria-label="Search" data-mobile-search="1">
+            <Search size={19} />
+          </button>
           <SyncStatus />
           <ThemeToggle />
           <div className="text-sm text-right hidden sm:block">
@@ -99,8 +104,8 @@ export default function Topbar({ title, onMenuClick }) {
 }
 
 function SearchResults({ results, onSelect, navigate }) {
-  const { clients, sites, jobs, mpesa } = results;
-  const empty = !clients?.length && !sites?.length && !jobs?.length && !mpesa?.length;
+  const { clients, sites, jobs, mpesa, expenses, income, payments } = results;
+  const empty = !clients?.length && !sites?.length && !jobs?.length && !mpesa?.length && !expenses?.length && !income?.length && !payments?.length;
   if (empty) return <div className="p-4 text-sm text-slate-400">No matches found.</div>;
 
   return (
@@ -134,6 +139,27 @@ function SearchResults({ results, onSelect, navigate }) {
               label={s.siteType === 'Bank' ? `${s.bankName} - ${s.branch}` : s.siteName}
               onClick={() => { navigate('/sites'); onSelect(); }}
             />
+          ))}
+        </Section>
+      )}
+      {expenses?.length > 0 && (
+        <Section title="Expenses">
+          {expenses.map((e) => (
+            <Item key={e._id} label={`${e.description || e.category} - KES ${e.amount}`} onClick={() => { navigate(e.job ? `/jobs/${e.job}` : '/expenses'); onSelect(); }} />
+          ))}
+        </Section>
+      )}
+      {payments?.length > 0 && (
+        <Section title="Payments">
+          {payments.map((p) => (
+            <Item key={p._id} label={`${p.reference || p.method} - KES ${p.amount}`} onClick={() => { navigate('/ledger'); onSelect(); }} />
+          ))}
+        </Section>
+      )}
+      {income?.length > 0 && (
+        <Section title="Other income">
+          {income.map((i) => (
+            <Item key={i._id} label={`${i.source}${i.description ? `: ${i.description}` : ''} - KES ${i.amount}`} onClick={() => { navigate('/income'); onSelect(); }} />
           ))}
         </Section>
       )}

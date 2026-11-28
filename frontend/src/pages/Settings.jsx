@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import BackupCheck from '../components/BackupCheck.jsx';
+import MonthlySummarySettings from '../components/MonthlySummarySettings.jsx';
 import { Download } from 'lucide-react';
 import api from '../api/axios';
 import { FormSkeleton } from '../components/Skeletons.jsx';
@@ -41,6 +43,11 @@ export default function SettingsPage() {
         defaultRate: settings.defaultRate,
         currency: settings.currency,
         monthlyTarget: Number(settings.monthlyTarget) || 0,
+        monthlySummaryEmail: !!settings.monthlySummaryEmail,
+        businessName: String(settings.businessName || '').trim(),
+        businessPhone: String(settings.businessPhone || '').trim(),
+        businessEmail: String(settings.businessEmail || '').trim(),
+        paymentInfo: String(settings.paymentInfo || '').trim(),
         overdueDays: Number(settings.overdueDays) || 30,
         fareTrips: (settings.fareTrips || []).filter((t) => t.label && Number(t.amount) > 0).map((t) => ({ label: String(t.label).trim(), amount: Number(t.amount) })),
       });
@@ -65,6 +72,7 @@ export default function SettingsPage() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+      try { localStorage.setItem('wt_last_backup', String(Date.now())); } catch (e) { /* ignore */ }
       toast.success('Backup downloaded');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to export data');
@@ -129,6 +137,28 @@ export default function SettingsPage() {
             <p className="text-xs text-slate-400 mt-1">They show as one-tap buttons when you add a fare to a visit.</p>
           </div>
         </div>
+        <div data-business-details="1" className="space-y-3 border-t border-slate-100 pt-4">
+          <div className="text-sm font-semibold text-ink-900">Your details (on quotes and invoices)</div>
+          <div>
+            <label className="label">Business or your name</label>
+            <input className="input" value={settings.businessName || ''} onChange={(e) => setSettings({ ...settings, businessName: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Phone</label>
+              <input className="input" value={settings.businessPhone || ''} onChange={(e) => setSettings({ ...settings, businessPhone: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Email</label>
+              <input className="input" value={settings.businessEmail || ''} onChange={(e) => setSettings({ ...settings, businessEmail: e.target.value })} />
+            </div>
+          </div>
+          <div>
+            <label className="label">How clients should pay</label>
+            <textarea className="input" rows={2} value={settings.paymentInfo || ''} onChange={(e) => setSettings({ ...settings, paymentInfo: e.target.value })} placeholder="e.g. M-PESA Till 123456 (your name)" />
+          </div>
+        </div>
+        <MonthlySummarySettings settings={settings} setSettings={setSettings} />
         {saved && <div className="text-sm bg-brand-50 text-brand-700 rounded-lg px-3 py-2">Settings saved.</div>}
         <button disabled={saving} className="btn-primary w-full">{saving ? 'Saving...' : 'Save Settings'}</button>
       </form>
@@ -144,6 +174,7 @@ export default function SettingsPage() {
         <button onClick={handleExport} disabled={exporting} className="btn-secondary w-full flex items-center justify-center gap-1.5">
           <Download size={15} /> {exporting ? 'Preparing...' : 'Download Full Backup (JSON)'}
         </button>
+        <BackupCheck />
       </div>
     </div>
   );

@@ -101,6 +101,8 @@ export async function buildLedgerPdf({ rows, filtersText, groupByClient }) {
   );
   const percent = totals.expected > 0 ? `${Math.round((totals.paid / totals.expected) * 100)}%` : '-';
 
+  const expOwed = rows.reduce((s, r) => s + (r.materialsBalance || 0), 0);
+  const hasExp = rows.some((r) => (r.materials || []).length > 0);
   header(doc, { title: 'Payment Ledger', subtitle: filtersText || 'All clients, all dates', lines: [`Generated: ${fmtDate(new Date())}`, `${rows.length} job(s)`] });
 
   let y = summaryTable(doc, autoTable, 96, [
@@ -108,6 +110,7 @@ export async function buildLedgerPdf({ rows, filtersText, groupByClient }) {
     { label: 'TOTAL PAID', value: money(totals.paid) },
     { label: 'BALANCE REMAINING', value: money(totals.balance) },
     { label: 'COLLECTED', value: percent },
+    ...(hasExp ? [{ label: 'EXPENSES TO PAY BACK', value: money(expOwed) }, { label: 'TOTAL DUE', value: money(totals.balance + expOwed) }] : []),
     { label: 'JOBS / CALLOUTS', value: `${rows.length} / ${totals.callouts}` },
   ]);
 
@@ -169,6 +172,34 @@ export async function buildLedgerPdf({ rows, filtersText, groupByClient }) {
       }
     },
   });
+
+  // expenses to pay back (ledger)
+  const expenseRows = [];
+  rows.forEach((r) => {
+    (r.materials || []).forEach((m) => {
+      expenseRows.push([
+        fmtDate(m.date), r.client || '-', r.site || '-', r.jobCardRef || '-', m.description || m.category || '-',
+        money(m.amount), money(m.covered), money(m.amount - m.covered),
+        m.covered >= m.amount ? 'Paid' : m.covered > 0 ? 'Partially Paid' : 'Pending',
+      ]);
+    });
+  });
+  if (expenseRows.length > 0) {
+    autoTable(doc, {
+      ...baseTable,
+      startY: doc.lastAutoTable.finalY + 22,
+      head: [['Date', 'Client', 'Site', 'Job Card', 'Expenses I paid for (to be paid back)', 'Amount', 'Paid', 'Still owed', 'Status']],
+      body: expenseRows,
+      foot: [
+        ['', '', '', '', 'EXPENSES STILL OWED', '', '', money(expOwed), ''],
+        ['', '', '', '', 'TOTAL DUE (work + expenses)', '', '', money(totals.balance + expOwed), ''],
+      ],
+      columnStyles: { 0: { cellWidth: 62 }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { cellWidth: 70 } },
+      didParseCell: (data) => {
+        if (data.section === 'foot' && [5, 6, 7].includes(data.column.index)) data.cell.styles.halign = 'right';
+      },
+    });
+  }
 
   footers(doc);
   return doc;

@@ -100,7 +100,7 @@ function describe(method, segments) {
 
 function shouldLog(method, segments) {
   const [entity = '', second = ''] = segments;
-  if (entity === 'audit') return false;
+  if (entity === 'audit' || entity === 'checks' || entity === 'summary') return false; // the checker only reads, and 'this is fine' is not worth logging
   if (method === 'GET') return entity === 'backup' && second === 'export';
   if (!WRITE_METHODS.includes(method)) return false;
   if (entity === 'mpesa' && second === 'parse') return false; // read-only preview of a pasted message

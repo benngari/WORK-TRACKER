@@ -6,6 +6,9 @@ import {
   Receipt, FileSpreadsheet, ScrollText, Activity, PiggyBank,
 } from 'lucide-react';
 import { TrendingUp } from 'lucide-react';
+import { Award, Sunset } from 'lucide-react';
+import { Scale } from 'lucide-react';
+import { CalendarRange } from 'lucide-react';
 import api from '../api/axios';
 
 const navItems = [
@@ -19,10 +22,14 @@ const navItems = [
   { to: '/outstanding', label: 'Outstanding Payments', icon: AlertCircle, badgeKey: 'outstanding' },
   { to: '/expenses', label: 'Expenses', icon: Receipt },
   { to: '/income', label: 'Other Income', icon: PiggyBank },
+  { to: '/client-balance', label: 'Client Balance', icon: Scale },
   { to: '/statement', label: 'Client Statement', icon: FileSpreadsheet },
   { to: '/documents', label: 'Job Cards / Documents', icon: FileText },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/profit', label: 'Monthly Profit', icon: TrendingUp },
+  { to: '/year', label: 'Year in Review', icon: CalendarRange },
+  { to: '/rankings', label: 'Site Ranking', icon: Award },
+  { to: '/today', label: 'End of Day', icon: Sunset },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/historical', label: 'Historical Records', icon: Archive },
   { to: '/trash', label: 'Trash', icon: Trash2 },

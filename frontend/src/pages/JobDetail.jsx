@@ -7,6 +7,7 @@ import { useSiteNames } from '../utils/useSiteNames.js';
 import JobExpensesTab from '../components/JobExpensesTab.jsx';
 import JobHistoryTab from '../components/JobHistoryTab.jsx';
 import WorkedTodayButton from '../components/WorkedToday.jsx';
+import QuoteInvoiceButton from '../components/QuoteInvoiceButton.jsx';
 import { postOrQueue, parseMessage, postChain, newObjectId } from '../utils/offlineQueue.js';
 import { compressImage } from '../utils/compressImage.js';
 import { DetailSkeleton, RowsSkeleton } from '../components/Skeletons.jsx';
@@ -58,6 +59,7 @@ export default function JobDetail() {
         </button>
         <div className="flex items-center gap-4">
           <WorkedTodayButton job={job} onDone={load} />
+          <QuoteInvoiceButton job={job} />
           <button onClick={() => setEditJobOpen(true)} className="flex items-center gap-1.5 text-sm text-brand-600 hover:text-brand-700">
             <Pencil size={15} /> Edit Job
           </button>

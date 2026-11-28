@@ -13,7 +13,7 @@ const CATEGORIES = [
 
 // today's date in Kenya time, as YYYY-MM-DD
 const today = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-const emptyForm = () => ({ date: today(), amount: '', category: 'Materials', description: '', notes: '', billToClient: false });
+const emptyForm = () => ({ date: today(), amount: '', category: 'Materials', description: '', notes: '', billToClient: true });
 
 
 // Money you spent on this one job. A payment can later "cover" an expense (money paid to you to refund it).
@@ -318,7 +318,7 @@ export default function JobExpensesTab({ job, onChange }) {
           </div>
           <label className="flex items-start gap-2 text-sm text-slate-600">
             <input type="checkbox" className="mt-0.5" checked={!!form.billToClient} onChange={(e) => setForm({ ...form, billToClient: e.target.checked })} data-bill-to-client="1" />
-            <span>Show this on the client's statement (materials the client should pay for)</span>
+            <span>The client pays this back - show it on his statement and unpaid balance report (untick if it is your own cost)</span>
           </label>
           <button disabled={saving} className="btn-primary w-full">
             {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Expense'}

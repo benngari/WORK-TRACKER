@@ -28,4 +28,15 @@ async function sendPasswordResetEmail(to, resetUrl) {
   if (error) throw new Error(error.message);
 }
 
-module.exports = { sendPasswordResetEmail };
+async function sendMonthlySummaryEmail(to, { subject, text, html }) {
+  const { error } = await getClient().emails.send({
+    from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
+    to,
+    subject,
+    text,
+    html,
+  });
+  if (error) throw new Error(error.message);
+}
+
+module.exports = { sendPasswordResetEmail, sendMonthlySummaryEmail };

@@ -1,0 +1,18 @@
+name: Monthly summary email
+
+# Runs at 08:00 Kenya time on the 1st of every month and asks the backend to send each person their summary.
+# It needs two repository secrets: BACKEND_URL (your Render address, no trailing slash) and CRON_SECRET.
+on:
+  schedule:
+    - cron: '0 5 1 * *'
+  workflow_dispatch: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the backend to send the summaries
+        run: |
+          curl --fail --silent --show-error --max-time 150 --retry 3 --retry-delay 30 \
+            -X POST "${{ secrets.BACKEND_URL }}/api/summary/cron" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"

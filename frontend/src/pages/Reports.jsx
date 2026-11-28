@@ -8,6 +8,7 @@ import { SortTh, useSort } from '../components/SortHeader.jsx';
 import PaymentReport from '../components/PaymentReport.jsx';
 import LedgerReport from '../components/LedgerReport.jsx';
 import PaidBalanceReport from '../components/PaidBalanceReport.jsx';
+import ClientBalanceReport from '../components/ClientBalanceReport.jsx';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function Reports() {
@@ -17,6 +18,7 @@ export default function Reports() {
       <Tabs value={view} onValueChange={setView}>
         <TabsList>
           <TabsTrigger value="profit">Client Profit</TabsTrigger>
+          <TabsTrigger value="clientbalance">Client Balance</TabsTrigger>
           <TabsTrigger value="payments">Payment Report</TabsTrigger>
           <TabsTrigger value="ledger">Payment Ledger</TabsTrigger>
           <TabsTrigger value="balance">Paid and Balance</TabsTrigger>
@@ -24,6 +26,7 @@ export default function Reports() {
         </TabsList>
       </Tabs>
       {view === 'profit' && <ClientProfit />}
+      {view === 'clientbalance' && <ClientBalanceReport />}
       {view === 'payments' && <PaymentReport />}
       {view === 'ledger' && <LedgerReport />}
       {view === 'balance' && <PaidBalanceReport />}

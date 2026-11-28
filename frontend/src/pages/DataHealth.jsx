@@ -4,6 +4,7 @@ import { Activity, CheckCircle2, MapPin, AlertTriangle, Wallet } from 'lucide-re
 import api from '../api/axios';
 import { useToast } from '../context/ToastContext.jsx';
 import { TableSkeleton } from '../components/Skeletons.jsx';
+import MistakeChecker from '../components/MistakeChecker.jsx';
 import { formatKES, formatDate, siteLabel } from '../utils/format.js';
 
 const OVERDUE_DAYS = 60;
@@ -157,6 +158,8 @@ export default function DataHealth() {
           <div className="text-xs text-slate-400">Missing site coordinates, money owed for {OVERDUE_DAYS}+ days, and payments not yet matched to a job.</div>
         </div>
       </div>
+
+      <MistakeChecker />
 
       {error && <div className="text-sm bg-red-50 text-red-600 rounded-lg px-3 py-2">{error}</div>}
 

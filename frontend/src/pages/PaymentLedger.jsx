@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Printer, FileDown } from 'lucide-react';
 import api from '../api/axios';
@@ -35,25 +35,32 @@ export default function PaymentLedger() {
   useEffect(load, [filters]);
 
   const totals = rows.reduce(
-    (acc, r) => ({ expected: acc.expected + r.expected, paid: acc.paid + r.paid, balance: acc.balance + r.balance }),
-    { expected: 0, paid: 0, balance: 0 }
+    (acc, r) => ({ expected: acc.expected + r.expected, paid: acc.paid + r.paid, balance: acc.balance + r.balance, materials: acc.materials + (r.materialsTotal || 0), materialsBalance: acc.materialsBalance + (r.materialsBalance || 0) }),
+    { expected: 0, paid: 0, balance: 0, materials: 0, materialsBalance: 0 }
   );
 
   const handleExportCSV = () => {
     const headers = ['Job Date', 'Client', 'Site', 'Job Card', 'Callouts', 'Expected', 'Paid', 'Balance', 'Paid On', 'Payment Due Date', 'Status'];
-    const csvRows = sorted.map((r) => [
-      formatDate(r.jobDate),
-      r.client || '',
-      r.site || '',
-      r.jobCardRef || '',
-      r.callouts,
-      r.expected,
-      r.paid,
-      r.balance,
-      (r.paidDates || []).map((p) => formatDate(p.date)).join('; ') || formatDate(r.paidOn),
-      formatDate(r.paymentDueDate),
-      r.status,
+    const csvRows = sorted.flatMap((r) => [
+      [
+        formatDate(r.jobDate),
+        r.client || '',
+        r.site || '',
+        r.jobCardRef || '',
+        r.callouts,
+        r.expected,
+        r.paid,
+        r.balance,
+        (r.paidDates || []).map((p) => formatDate(p.date)).join('; ') || formatDate(r.paidOn),
+        formatDate(r.paymentDueDate),
+        r.status,
+      ],
+      ...(r.materials || []).map((m) => [
+        formatDate(m.date), r.client || '', r.site || '', r.jobCardRef || '', `Expense: ${m.description || m.category || ''}`, m.amount, m.covered, m.amount - m.covered, '', '',
+        m.covered >= m.amount ? 'Paid' : m.covered > 0 ? 'Partially Paid' : 'Pending',
+      ]),
     ]);
+    if (totals.materials > 0) csvRows.push(['', '', '', '', 'TOTAL DUE (work + expenses)', '', '', totals.balance + totals.materialsBalance, '', '', '']);
     downloadCSV(`payment-ledger-${new Date().toISOString().slice(0, 10)}.csv`, headers, csvRows);
   };
 
@@ -100,6 +107,12 @@ export default function PaymentLedger() {
         <div className="card"><div className="text-xs text-slate-400 uppercase">Total Expected</div><div className="text-xl font-bold">{formatKES(totals.expected)}</div></div>
         <div className="card"><div className="text-xs text-slate-400 uppercase">Total Paid</div><div className="text-xl font-bold text-brand-600">{formatKES(totals.paid)}</div></div>
         <div className="card"><div className="text-xs text-slate-400 uppercase">Total Balance</div><div className="text-xl font-bold text-amber-600">{formatKES(totals.balance)}</div></div>
+        {(totals.materials > 0 || totals.materialsBalance > 0) && (
+          <>
+            <div className="card" data-ledger-exp="1"><div className="text-xs text-slate-400 uppercase mb-1">Expenses to pay back</div><div className="text-xl font-bold text-amber-600">{formatKES(totals.materialsBalance)}</div></div>
+            <div className="card" data-ledger-due="1"><div className="text-xs text-slate-400 uppercase mb-1">Total due (work + expenses)</div><div className="text-xl font-bold text-amber-700">{formatKES(totals.balance + totals.materialsBalance)}</div></div>
+          </>
+        )}
       </div>
 
       {loading ? (
@@ -124,7 +137,8 @@ export default function PaymentLedger() {
             </thead>
             <tbody>
               {sorted.map((r) => (
-                <tr key={r.jobId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 cursor-pointer" onClick={() => navigate(`/jobs/${r.jobId}`)}>
+                <Fragment key={r.jobId}>
+                <tr className="border-b border-slate-50 last:border-0 hover:bg-slate-50 cursor-pointer" onClick={() => navigate(`/jobs/${r.jobId}`)}>
                   <td className="py-2.5 px-4">{formatDate(r.jobDate)}</td>
                   <td className="py-2.5 px-4 font-medium text-ink-900">{r.client}</td>
                   <td className="py-2.5 px-4 text-slate-600">{r.site}</td>
@@ -137,6 +151,23 @@ export default function PaymentLedger() {
                   <td className="py-2.5 px-4 text-slate-600">{formatDate(r.paymentDueDate)}</td>
                   <td className="py-2.5 px-4"><StatusBadge status={r.status} /></td>
                 </tr>
+                {(r.materials || []).length > 0 && (
+                  <tr className="border-b border-slate-50 bg-slate-50/60" data-ledger-expenses="1">
+                    <td className="py-2 px-4" colSpan={11}>
+                      <div className="text-xs font-semibold text-slate-500 uppercase mb-1">Expenses to pay back</div>
+                      {r.materials.map((m, i) => (
+                        <div key={i} className="flex justify-between gap-3 text-sm text-slate-600">
+                          <span>{formatDate(m.date)} - {m.description || m.category}</span>
+                          <span>
+                            {formatKES(m.amount)}{' '}
+                            <span className="text-xs text-slate-400">({m.covered >= m.amount ? 'paid' : m.covered > 0 ? `${formatKES(m.covered)} paid` : 'unpaid'})</span>
+                          </span>
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
