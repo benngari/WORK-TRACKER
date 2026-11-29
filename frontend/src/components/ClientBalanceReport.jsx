@@ -18,6 +18,7 @@ export default function ClientBalanceReport() {
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const allClients = clientId === 'all';
 
   useEffect(() => {
     api.get('/clients').then((res) => setClients(res.data));
@@ -30,10 +31,11 @@ export default function ClientBalanceReport() {
       return;
     }
     setLoading(true);
-    const params = { client: clientId };
+    const params = {};
+    if (!allClients) params.client = clientId;
     if (from) params.from = from;
     if (to) params.to = to;
-    Promise.all([api.get('/reports/ledger', { params }), api.get('/expenses')])
+    Promise.all([api.get('/reports/ledger', { params }), allClients ? Promise.resolve({ data: [] }) : api.get('/expenses')])
       .then(([ledger, exp]) => {
         setRows(ledger.data);
         setExpenses(exp.data);
@@ -42,7 +44,7 @@ export default function ClientBalanceReport() {
   };
   useEffect(load, [clientId, from, to]);
 
-  const client = clients.find((c) => c._id === clientId);
+  const client = allClients ? { name: 'All clients' } : clients.find((c) => c._id === clientId);
 
   // jobs still owing work, or still owing for expenses; an expense that is fully paid back is left out
   const unpaid = rows
@@ -51,8 +53,25 @@ export default function ClientBalanceReport() {
       const open = (r.materials || []).filter((m) => m.covered < m.amount);
       return { ...r, materials: open, materialsTotal: open.reduce((s, m) => s + m.amount, 0) };
     });
+  // every client with something pending, biggest first (used when "All clients" is chosen)
+  const groups = [];
+  const at = {};
+  unpaid.forEach((r) => {
+    const name = r.client || 'Unknown';
+    if (at[name] === undefined) { at[name] = groups.length; groups.push({ name, rows: [], work: 0, exp: 0 }); }
+    const g = groups[at[name]];
+    g.rows.push(r);
+    g.work += r.balance;
+    g.exp += r.materialsBalance || 0;
+  });
+  groups.sort((a, b) => b.work + b.exp - (a.work + a.exp));
+  const ordered = allClients ? groups.flatMap((g) => g.rows) : unpaid;
   const expenseLines = [];
-  unpaid.forEach((r) => r.materials.forEach((m) => expenseLines.push({ ...m, job: r })));
+  ordered.forEach((r) => r.materials.forEach((m) => expenseLines.push({ ...m, job: r })));
+  const openClient = (name) => {
+    const c = clients.find((x) => x.name === name);
+    if (c) setClientId(c._id);
+  };
 
   const totals = unpaid.reduce(
     (t, r) => ({
@@ -85,15 +104,22 @@ export default function ClientBalanceReport() {
 
   const safeName = () => (client?.name || 'client').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   const periodText = from || to ? `${from ? formatDate(from) : 'Start'} to ${to ? formatDate(to) : 'Today'}` : 'All dates';
+  const today = new Date().toISOString().slice(0, 10);
 
   const downloadPdf = async () => {
     setBusy(true);
     try {
-      const { buildStatementPdf } = await import('../utils/statementPdf.js');
-      let preparedBy = '';
-      try { preparedBy = JSON.parse(localStorage.getItem('wt_user') || '{}').name || ''; } catch (e) { preparedBy = ''; }
-      const doc = await buildStatementPdf({ clientName: client?.name || 'Client', periodText, rows: unpaid, totals, preparedBy, unpaidOnly: true });
-      doc.save(`balance-${safeName()}-${new Date().toISOString().slice(0, 10)}.pdf`);
+      if (allClients) {
+        const { buildLedgerPdf } = await import('../utils/reportPdf.js');
+        const doc = await buildLedgerPdf({ rows: ordered, filtersText: `All clients - unpaid balances | ${periodText}`, groupByClient: true });
+        doc.save(`pending-balances-${today}.pdf`);
+      } else {
+        const { buildStatementPdf } = await import('../utils/statementPdf.js');
+        let preparedBy = '';
+        try { preparedBy = JSON.parse(localStorage.getItem('wt_user') || '{}').name || ''; } catch (e) { preparedBy = ''; }
+        const doc = await buildStatementPdf({ clientName: client?.name || 'Client', periodText, rows: unpaid, totals, preparedBy, unpaidOnly: true });
+        doc.save(`balance-${safeName()}-${today}.pdf`);
+      }
     } catch (err) {
       toast.error('Could not create the PDF. Please try again.');
     } finally {
@@ -102,18 +128,28 @@ export default function ClientBalanceReport() {
   };
 
   const downloadExcel = () => {
-    const headers = ['Type', 'Date', 'Site', 'Job Card', 'Description', 'Amount', 'Paid', 'Balance'];
+    const headers = ['Client', 'Type', 'Date', 'Site', 'Job Card', 'Description', 'Amount', 'Paid', 'Balance'];
     const data = [];
-    unpaid.forEach((r) => {
-      data.push(['Job', formatDate(r.jobDate), r.site || '', r.jobCardRef || '', `${r.callouts || 0} callout(s)`, r.expected, r.paid, r.balance]);
-    });
-    expenseLines.forEach((m) => {
-      data.push(['Expense', formatDate(m.date), m.job.site || '', m.job.jobCardRef || '', m.description || m.category || '', m.amount, m.covered, m.amount - m.covered]);
-    });
-    data.push(['', '', '', '', 'WORK BALANCE', '', '', totals.balance]);
-    data.push(['', '', '', '', 'EXPENSES BALANCE', '', '', totals.materialsBalance]);
-    data.push(['', '', '', '', 'TOTAL DUE', '', '', due]);
-    downloadCSV(`balance-${safeName()}-${new Date().toISOString().slice(0, 10)}.csv`, headers, data);
+    const addRows = (list) => {
+      list.forEach((r) => {
+        data.push([r.client || '', 'Job', formatDate(r.jobDate), r.site || '', r.jobCardRef || '', `${r.callouts || 0} callout(s)`, r.expected, r.paid, r.balance]);
+        (r.materials || []).forEach((m) => {
+          data.push([r.client || '', 'Expense', formatDate(m.date), r.site || '', r.jobCardRef || '', m.description || m.category || '', m.amount, m.covered, m.amount - m.covered]);
+        });
+      });
+    };
+    if (allClients) {
+      groups.forEach((g) => {
+        addRows(g.rows);
+        data.push([g.name, 'Client total', '', '', '', `TOTAL DUE - ${g.name}`, '', '', g.work + g.exp]);
+      });
+    } else {
+      addRows(unpaid);
+    }
+    data.push(['', '', '', '', '', 'WORK BALANCE', '', '', totals.balance]);
+    data.push(['', '', '', '', '', 'EXPENSES BALANCE', '', '', totals.materialsBalance]);
+    data.push(['', '', '', '', '', 'TOTAL DUE', '', '', due]);
+    downloadCSV(allClients ? `pending-balances-${today}.csv` : `balance-${safeName()}-${today}.csv`, headers, data);
   };
 
   return (
@@ -123,6 +159,7 @@ export default function ClientBalanceReport() {
           <label className="label">Client</label>
           <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)} data-cb-client="1">
             <option value="">Select a client...</option>
+            <option value="all">All clients - every pending balance</option>
             {clients.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
           </select>
         </div>
@@ -145,11 +182,11 @@ export default function ClientBalanceReport() {
       </div>
 
       {!clientId ? (
-        <div className="card text-center py-8 text-slate-400">Choose a client to see what he still owes you.</div>
+        <div className="card text-center py-8 text-slate-400">Choose a client, or All clients, to see what is still owed to you.</div>
       ) : loading ? (
         <TableSkeleton rows={4} />
       ) : unpaid.length === 0 ? (
-        <div className="card text-center py-8 text-slate-400" data-cb-clear="1">{client?.name} owes you nothing right now.</div>
+        <div className="card text-center py-8 text-slate-400" data-cb-clear="1">{allClients ? 'Nobody owes you anything right now.' : `${client?.name} owes you nothing right now.`}</div>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-4">
@@ -158,18 +195,45 @@ export default function ClientBalanceReport() {
             <div className="card"><div className="text-[11px] font-semibold text-slate-400 uppercase mb-2">Total due</div><div className="text-xl font-bold text-amber-700" data-cb-due="1">{formatKES(due)}</div></div>
           </div>
 
+          {allClients && (
+            <div className="card p-0 overflow-x-auto" data-cb-clients="1">
+              <div className="px-4 pt-3 text-sm font-semibold text-ink-900">Who owes you ({groups.length})</div>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-slate-400 uppercase border-b border-slate-100">
+                    <th className="py-2.5 px-4">Client</th><th className="py-2.5 px-4 text-right">Jobs</th><th className="py-2.5 px-4 text-right">Work</th>
+                    <th className="py-2.5 px-4 text-right">Expenses</th><th className="py-2.5 px-4 text-right">Total due</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((g) => (
+                    <tr key={g.name} className="border-b border-slate-50 last:border-0" data-cb-client-row={g.name}>
+                      <td className="py-2.5 px-4"><button type="button" onClick={() => openClient(g.name)} className="text-brand-600 font-medium text-left">{g.name}</button></td>
+                      <td className="py-2.5 px-4 text-right">{g.rows.length}</td>
+                      <td className="py-2.5 px-4 text-right">{formatKES(g.work)}</td>
+                      <td className="py-2.5 px-4 text-right">{formatKES(g.exp)}</td>
+                      <td className="py-2.5 px-4 text-right font-semibold text-amber-700">{formatKES(g.work + g.exp)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           <div className="card p-0 overflow-x-auto">
             <div className="px-4 pt-3 text-sm font-semibold text-ink-900">Jobs not fully paid</div>
             <table className="w-full text-sm" data-cb-jobs="1">
               <thead>
                 <tr className="text-left text-xs text-slate-400 uppercase border-b border-slate-100">
+                  {allClients && <th className="py-2.5 px-4">Client</th>}
                   <th className="py-2.5 px-4">Date</th><th className="py-2.5 px-4">Site</th><th className="py-2.5 px-4">Job card</th>
                   <th className="py-2.5 px-4 text-right">Due</th><th className="py-2.5 px-4 text-right">Paid</th><th className="py-2.5 px-4 text-right">Balance</th>
                 </tr>
               </thead>
               <tbody>
-                {unpaid.map((r) => (
+                {ordered.map((r) => (
                   <tr key={r.jobId} className="border-b border-slate-50 last:border-0">
+                    {allClients && <td className="py-2.5 px-4 text-ink-800">{r.client}</td>}
                     <td className="py-2.5 px-4 text-slate-600">{formatDate(r.jobDate)}</td>
                     <td className="py-2.5 px-4 text-ink-800">{r.site || '-'}</td>
                     <td className="py-2.5 px-4 text-slate-600">{r.jobCardRef || '-'}</td>
@@ -188,6 +252,7 @@ export default function ClientBalanceReport() {
               <table className="w-full text-sm" data-cb-expenses="1">
                 <thead>
                   <tr className="text-left text-xs text-slate-400 uppercase border-b border-slate-100">
+                    {allClients && <th className="py-2.5 px-4">Client</th>}
                     <th className="py-2.5 px-4">Date</th><th className="py-2.5 px-4">Job</th><th className="py-2.5 px-4">What I bought</th>
                     <th className="py-2.5 px-4 text-right">Amount</th><th className="py-2.5 px-4 text-right">Still owed</th>
                   </tr>
@@ -195,6 +260,7 @@ export default function ClientBalanceReport() {
                 <tbody>
                   {expenseLines.map((m, i) => (
                     <tr key={i} className="border-b border-slate-50 last:border-0">
+                      {allClients && <td className="py-2.5 px-4 text-ink-800">{m.job.client}</td>}
                       <td className="py-2.5 px-4 text-slate-600">{formatDate(m.date)}</td>
                       <td className="py-2.5 px-4 text-ink-800">{m.job.site || '-'}</td>
                       <td className="py-2.5 px-4 text-slate-600">{m.description || m.category}</td>
@@ -209,7 +275,7 @@ export default function ClientBalanceReport() {
         </>
       )}
 
-      {clientId && !loading && notShown.length > 0 && (
+      {clientId && !allClients && !loading && notShown.length > 0 && (
         <div className="card space-y-2" data-cb-notshown="1">
           <div className="text-sm font-semibold text-ink-900">Other expenses on {client?.name}'s jobs - not on this report</div>
           <div className="text-xs text-slate-500">If he should pay these back, add them and they will appear on the PDF and the Excel sheet.</div>

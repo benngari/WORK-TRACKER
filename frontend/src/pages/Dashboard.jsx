@@ -6,12 +6,8 @@ import {
 import api from '../api/axios';
 import { DashboardSkeleton } from '../components/Skeletons.jsx';
 import StatCard from '../components/StatCard.jsx';
-import GoalCard from '../components/GoalCard.jsx';
-import MonthCompareCard from '../components/MonthCompareCard.jsx';
-import EndOfDayCard from '../components/EndOfDayCard.jsx';
 import BackupReminder from '../components/BackupReminder.jsx';
 import OnboardingChecklist from '../components/OnboardingChecklist.jsx';
-import OtherIncomeCard from '../components/OtherIncomeCard.jsx';
 import { MapPin } from 'lucide-react';
 import { formatKES } from '../utils/format.js';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -67,15 +63,7 @@ export default function Dashboard() {
         </button>
       </div>
 
-      <OtherIncomeCard />
-
-      <GoalCard />
-
       <BackupReminder />
-
-      <EndOfDayCard />
-
-      <MonthCompareCard />
 
       {showMap && (
         <Suspense fallback={<div className="card text-sm text-slate-400">Loading map...</div>}>

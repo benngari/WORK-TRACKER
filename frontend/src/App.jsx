@@ -28,6 +28,7 @@ const Rankings = lazy(() => import('./pages/Rankings.jsx'));
 const EndOfDay = lazy(() => import('./pages/EndOfDay.jsx'));
 const ClientBalance = lazy(() => import('./pages/ClientBalance.jsx'));
 const YearReview = lazy(() => import('./pages/YearReview.jsx'));
+const Glance = lazy(() => import('./pages/Glance.jsx'));
 const HistoricalRecords = lazy(() => import('./pages/HistoricalRecords.jsx'));
 const SettingsPage = lazy(() => import('./pages/Settings.jsx'));
 const AttendanceHistory = lazy(() => import('./pages/AttendanceHistory.jsx'));
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="today" element={<Lazy><EndOfDay /></Lazy>} />
         <Route path="client-balance" element={<Lazy><ClientBalance /></Lazy>} />
         <Route path="year" element={<Lazy><YearReview /></Lazy>} />
+        <Route path="glance" element={<Lazy><Glance /></Lazy>} />
         <Route path="historical" element={<Lazy><HistoricalRecords /></Lazy>} />
         <Route path="trash" element={<Lazy><Trash /></Lazy>} />
         <Route path="audit" element={<Lazy><AuditLog /></Lazy>} />

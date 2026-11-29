@@ -21,6 +21,7 @@ const titles = {
   '/reports': 'Reports',
   '/profit': 'Monthly Profit',
   '/year': 'Year in Review',
+  '/glance': 'At a Glance',
   '/rankings': 'Site Ranking',
   '/today': 'End of Day',
   '/historical': 'Historical Records',
