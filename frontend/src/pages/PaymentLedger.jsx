@@ -16,6 +16,7 @@ export default function PaymentLedger() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ client: '', status: '', from: '', to: '' });
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const { sorted, sort, toggle } = useSort(rows, 'jobDate', 'desc', {
     jobDate: (r) => time(r.jobDate),
@@ -77,27 +78,33 @@ export default function PaymentLedger() {
   return (
     <div className="space-y-4">
       <div className="card flex flex-wrap gap-3 no-print">
-        <select className="input max-w-xs" value={filters.client} onChange={(e) => setFilters({ ...filters, client: e.target.value })}>
+        <div className="md:hidden w-full flex flex-wrap items-center gap-2" data-filter-bar="1">
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} className="btn-secondary" aria-expanded={filtersOpen}>{filtersOpen ? 'Hide filters' : 'Filters'}</button>
+          {filters.client && <span className="inline-flex items-center rounded-full bg-brand-50 text-brand-700 text-xs font-semibold px-2.5 py-1">{(clients.find((c) => c._id === filters.client) || {}).name}</span>}
+          {filters.status && <span className="inline-flex items-center rounded-full bg-brand-50 text-brand-700 text-xs font-semibold px-2.5 py-1">{filters.status}</span>}
+          {(filters.from || filters.to) && <span className="inline-flex items-center rounded-full bg-brand-50 text-brand-700 text-xs font-semibold px-2.5 py-1">{filters.from || 'Start'} to {filters.to || 'Today'}</span>}
+        </div>
+        <select className={`input max-w-xs w-full md:w-auto ${filtersOpen ? '' : 'hidden'} md:block`} value={filters.client} onChange={(e) => setFilters({ ...filters, client: e.target.value })}>
           <option value="">All Clients</option>
           {clients.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
         </select>
-        <select className="input max-w-xs" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+        <select className={`input max-w-xs w-full md:w-auto ${filtersOpen ? '' : 'hidden'} md:block`} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
           <option value="">All Statuses</option>
           <option>Pending</option>
           <option>Partially Paid</option>
           <option>Paid</option>
           <option>Overpaid</option>
         </select>
-        <input type="date" className="input max-w-xs" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
-        <input type="date" className="input max-w-xs" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
-        <div className="flex gap-2 ml-auto">
+        <input type="date" className={`input max-w-xs w-full md:w-auto ${filtersOpen ? '' : 'hidden'} md:block`} value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+        <input type="date" className={`input max-w-xs w-full md:w-auto ${filtersOpen ? '' : 'hidden'} md:block`} value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+        <div className="fixed bottom-[72px] inset-x-0 z-20 flex gap-2 border-t border-slate-200 bg-white p-3 md:static md:z-auto md:border-0 md:bg-transparent md:p-0 md:ml-auto no-print" data-ledger-actions="1">
           <button onClick={handleExportCSV} className="btn-secondary flex items-center gap-1.5">
             <Download size={15} /> Export CSV
           </button>
           <button onClick={handleDownloadPdf} className="btn-primary flex items-center gap-1.5">
             <FileDown size={15} /> Download PDF
           </button>
-          <button onClick={() => window.print()} className="btn-secondary flex items-center gap-1.5">
+          <button onClick={() => window.print()} className="btn-secondary hidden md:flex items-center gap-1.5">
             <Printer size={15} /> Print / PDF
           </button>
         </div>
@@ -115,10 +122,39 @@ export default function PaymentLedger() {
         )}
       </div>
 
+      {!loading && (
+        <div className="md:hidden space-y-3" data-ledger-cards="1">
+          {sorted.map((r) => (
+            <div key={r.jobId} onClick={() => navigate(`/jobs/${r.jobId}`)} className="card cursor-pointer space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-ink-900">{r.site || r.client}</div>
+                  <div className="text-xs text-slate-500">{r.client} - {formatDate(r.jobDate)}{r.jobCardRef ? ` - ${r.jobCardRef}` : ''}</div>
+                </div>
+                <StatusBadge status={r.status} />
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-sm">
+                <div><div className="text-[11px] text-slate-500 uppercase">Expected</div><div className="font-semibold">{formatKES(r.expected)}</div></div>
+                <div><div className="text-[11px] text-slate-500 uppercase">Paid</div><div className="font-semibold text-brand-600">{formatKES(r.paid)}</div></div>
+                <div><div className="text-[11px] text-slate-500 uppercase">Balance</div><div className="font-semibold text-amber-600">{formatKES(r.balance)}</div></div>
+              </div>
+              {(r.materials || []).map((m, i) => (
+                <div key={i} className="flex justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600" data-card-expense="1">
+                  <span>Expense: {m.description || m.category}</span>
+                  <span className="font-semibold">{formatKES(m.amount)} {m.covered >= m.amount ? 'paid' : m.covered > 0 ? `${formatKES(m.covered)} paid` : 'unpaid'}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+          {rows.length === 0 && <div className="card text-center py-8 text-sm text-slate-400">No records match these filters.</div>}
+          <div className="h-16" aria-hidden="true" />
+        </div>
+      )}
+
       {loading ? (
         <TableSkeleton />
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <div className="card p-0 overflow-x-auto hidden md:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-slate-400 uppercase border-b border-slate-100">

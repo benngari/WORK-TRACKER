@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
+import BottomBar from './BottomBar.jsx';
 
 const titles = {
   '/': 'Dashboard',
@@ -33,6 +34,7 @@ const titles = {
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const { pathname } = useLocation();
 
   const title =
@@ -42,10 +44,11 @@ export default function Layout() {
   return (
     <div className="flex h-screen bg-slate-50">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <BottomBar onMore={() => setSidebarOpen(true)} onForce={() => setRefresh((k) => k + 1)} />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar title={title} onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          <Outlet />
+        <main className="flex-1 overflow-y-auto p-4 pb-24 lg:p-6">
+          <Outlet key={refresh} />
         </main>
       </div>
     </div>
