@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import api from '../api/axios';
 import ThemeToggle from './ThemeToggle.jsx';
+import HideAmountsButton from './HideAmounts.jsx';
 import SyncStatus from './SyncStatus.jsx';
 
 export default function Topbar({ title, onMenuClick }) {
@@ -82,6 +83,7 @@ export default function Topbar({ title, onMenuClick }) {
             <Search size={19} />
           </button>
           <SyncStatus />
+          <HideAmountsButton />
           <ThemeToggle />
           <div className="text-sm text-right hidden sm:block">
             <div className="font-medium text-ink-900">{user?.name}</div>
