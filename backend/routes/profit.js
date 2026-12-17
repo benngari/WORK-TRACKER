@@ -9,6 +9,5 @@ router.get('/ranking', ctrl.ranking);
 router.get('/today', ctrl.today);
 router.get('/year', ctrl.year);
 router.get('/pace', require('../controllers/paceController').pace);
-router.get('/route', require('../controllers/paceController').route);
 
 module.exports = router;
