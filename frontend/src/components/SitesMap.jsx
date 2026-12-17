@@ -5,6 +5,7 @@ import { Crosshair, Maximize2, Minimize2 } from 'lucide-react';
 import api from '../api/axios';
 import { formatKES } from '../utils/format.js';
 import { locateSite } from '../utils/kenyaPlaces.js';
+import { useToast } from '../context/ToastContext.jsx';
 
 const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,6 +28,8 @@ const LABELS_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Referen
 
 // Shows your sites on a map of Kenya. Loaded only when you switch it on from the Dashboard.
 export default function SitesMap() {
+  const toast = useToast();
+  const [client, setClient] = useState(''); // '' = all clients
   const [sites, setSites] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [error, setError] = useState('');
@@ -41,6 +44,9 @@ export default function SitesMap() {
   const tilesRef = useRef(null);
   const meRef = useRef(null);
   const fittedFor = useRef(null);
+  const sitesRef = useRef(null);
+  const saveHereRef = useRef(null);
+  sitesRef.current = sites;
 
   useEffect(() => {
     Promise.all([api.get('/sites'), api.get('/jobs')])
@@ -89,7 +95,21 @@ export default function SitesMap() {
     return { placed: placedList, unplaced: unplacedList };
   }, [sites, jobs]);
 
-  const visible = useMemo(() => (onlyOwing ? placed.filter((p) => p.outstanding > 0) : placed), [placed, onlyOwing]);
+  // one chip per client that has sites
+  const clients = useMemo(() => {
+    const map = {};
+    (sites || []).forEach((s) => {
+      const id = s.client && s.client._id;
+      if (id) map[id] = (map[id] || { id, name: s.client.name || 'Client', count: 0 });
+      if (id) map[id].count += 1;
+    });
+    return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
+  }, [sites]);
+
+  const visible = useMemo(
+    () => placed.filter((p) => (!onlyOwing || p.outstanding > 0) && (!client || (p.site.client && p.site.client._id === client))),
+    [placed, onlyOwing, client]
+  );
 
   // create the map once, with both kinds of pictures ready to switch between
   useEffect(() => {
@@ -108,6 +128,14 @@ export default function SitesMap() {
     };
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    // the "I'm here" button lives inside the popup HTML, so it is wired up when a popup opens
+    map.on('popupopen', (e) => {
+      const el = e.popup && e.popup.getElement && e.popup.getElement();
+      const btn = el && el.querySelector('[data-here-site]');
+      if (!btn || btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => saveHereRef.current && saveHereRef.current(btn.dataset.hereSite, btn));
+    });
     const timer = setTimeout(() => map.invalidateSize(), 50);
     return () => {
       clearTimeout(timer);
@@ -179,6 +207,8 @@ export default function SitesMap() {
           `<hr style="margin:6px 0"/>` +
           `<a href="https://www.google.com/maps/dir/?api=1&destination=${here}" target="_blank" rel="noopener noreferrer">Directions in Google Maps</a><br/>` +
           `<a href="https://www.google.com/maps/@${here},18z/data=!3m1!1e3" target="_blank" rel="noopener noreferrer">View satellite in Google Maps</a>` +
+          `<hr style="margin:6px 0"/>` +
+          `<button type="button" data-here-site="${esc(p.site._id)}" data-here-label="${p.approx ? "I'm here - save this spot" : "I'm here - update this spot"}" style="width:100%;padding:6px 8px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer">${p.approx ? "I'm here - save this spot" : "I'm here - update this spot"}</button>` +
           `</div>`
       );
       marker.addTo(layer);
@@ -186,13 +216,56 @@ export default function SitesMap() {
     }
 
     // zoom to fit only when the set of sites changes, not when you just switch picture type
-    if (fittedFor.current !== visible) {
-      fittedFor.current = visible;
+    const fitKey = `${client}|${onlyOwing}|${placed.length > 0}`;
+    if (fittedFor.current !== fitKey) {
+      fittedFor.current = fitKey;
       if (points.length > 1) map.fitBounds(points, { padding: [30, 30], maxZoom: 11 });
       else if (points.length === 1) map.setView(points[0], 10);
       else map.setView([0.3, 37.9], 6);
     }
   }, [visible, mode]);
+
+  // save the phone's current position as this site's map coordinates
+  const saveHere = (siteId, btn) => {
+    const label = (btn && (btn.dataset.hereLabel || btn.textContent)) || "I'm here - save this spot";
+    const setBtn = (text, disabled) => {
+      if (!btn) return;
+      btn.textContent = text;
+      btn.disabled = !!disabled;
+    };
+    if (!navigator.geolocation) {
+      toast.error('Location is not available on this device.');
+      return;
+    }
+    const site = (sitesRef.current || []).find((x) => x._id === siteId);
+    if (site && site.latitude != null && site.longitude != null && !window.confirm('This site already has a saved spot. Replace it with where you are standing now?')) return;
+    setBtn('Finding you...', true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        if (accuracy > 100 && !window.confirm(`Your phone is only sure to within about ${Math.round(accuracy)} m. Save this spot anyway?`)) {
+          setBtn(label, false);
+          return;
+        }
+        try {
+          const lat = Number(latitude.toFixed(6));
+          const lng = Number(longitude.toFixed(6));
+          await api.put(`/sites/${siteId}`, { latitude: lat, longitude: lng });
+          setSites((list) => (list || []).map((x) => (x._id === siteId ? { ...x, latitude: lat, longitude: lng } : x)));
+          toast.success('Site location saved');
+        } catch (err) {
+          toast.error(err.response?.data?.message || 'Could not save the location');
+          setBtn(label, false);
+        }
+      },
+      (err) => {
+        setBtn(label, false);
+        toast.error(err.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings.' : 'Could not find your location. Try again outdoors.');
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  };
+  saveHereRef.current = saveHere;
 
   // show where you are standing, to see how close you are to a site
   const locateMe = () => {
@@ -263,6 +336,24 @@ export default function SitesMap() {
         Only sites with money outstanding
       </label>
 
+      {clients.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1" data-client-chips="1">
+          {[{ id: '', name: 'All clients', count: (sites || []).length }, ...clients].map((c) => (
+            <button
+              key={c.id || 'all'}
+              type="button"
+              onClick={() => setClient(c.id)}
+              data-client-chip={c.id || 'all'}
+              className={`shrink-0 px-3 py-1 rounded-full text-sm border ${
+                client === c.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {c.name} <span className="opacity-70">{c.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <div className="text-sm bg-red-50 text-red-600 rounded-lg px-3 py-2">{error}</div>}
       {locError && <div className="text-sm bg-amber-50 text-amber-700 rounded-lg px-3 py-2">{locError}</div>}
       {!sites && !error && <div className="text-sm text-slate-400">Loading sites...</div>}
@@ -294,8 +385,21 @@ export default function SitesMap() {
       )}
       {unplaced.length > 0 && (
         <div className="text-xs text-slate-500 bg-slate-100 rounded-lg px-3 py-2">
-          Not on the map ({unplaced.length}): {unplaced.map(nameOf).join(', ')}. Add a town, a county or map
-          coordinates to the site to place it.
+          Not on the map ({unplaced.length}). Add a town, a county or map coordinates to the site to place it, or
+          stand at the site and tap its button:
+          <div className="flex flex-wrap gap-2 mt-2">
+            {unplaced.map((u) => (
+              <button
+                key={u._id}
+                type="button"
+                data-here-unplaced={u._id}
+                onClick={(e) => saveHere(u._id, e.currentTarget)}
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs"
+              >
+                I'm here: {nameOf(u)}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
