@@ -7,6 +7,8 @@ import api from '../api/axios';
 import { DashboardSkeleton } from '../components/Skeletons.jsx';
 import StatCard from '../components/StatCard.jsx';
 import BackupReminder from '../components/BackupReminder.jsx';
+import GreetingHeader from '../components/GreetingHeader.jsx';
+import MoneyFlowStrip from '../components/MoneyFlowStrip.jsx';
 import OnboardingChecklist from '../components/OnboardingChecklist.jsx';
 import { MapPin } from 'lucide-react';
 import { formatKES } from '../utils/format.js';
@@ -47,6 +49,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <GreetingHeader />
       <OnboardingChecklist />
 
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -75,6 +78,7 @@ export default function Dashboard() {
         <DashboardSkeleton />
       ) : (
         <>
+          <MoneyFlowStrip cards={cards} label={pl} />
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
             <StatCard label={`Expected (${pl})`} value={formatKES(cards.totalExpected)} />
             <StatCard label={`Paid (${pl})`} value={formatKES(cards.totalPaid)} accent="text-brand-600" />
