@@ -178,7 +178,7 @@ export async function buildLedgerPdf({ rows, filtersText, groupByClient }) {
   rows.forEach((r) => {
     (r.materials || []).forEach((m) => {
       expenseRows.push([
-        fmtDate(m.date), r.client || '-', r.site || '-', r.jobCardRef || '-', m.description || m.category || '-',
+        fmtDate(m.date), r.client || '-', `${r.site || '-'}${r.jobDate ? `\nVisit: ${fmtDate(r.jobDate)}` : ''}`, r.jobCardRef || '-', m.description || m.category || '-',
         money(m.amount), money(m.covered), money(m.amount - m.covered),
         m.covered >= m.amount ? 'Paid' : m.covered > 0 ? 'Partially Paid' : 'Pending',
       ]);

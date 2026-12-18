@@ -114,7 +114,7 @@ export async function buildStatementPdf({ clientName, periodText, rows, totals, 
     (r.materials || []).forEach((m) => {
       materialRows.push([
         fmtDate(m.date),
-        `${r.site || '-'}${r.jobCardRef ? ` (${r.jobCardRef})` : ''}`,
+        `${r.site || '-'}${r.jobCardRef ? `\nJob card: ${r.jobCardRef}` : ''}${r.jobDate ? `\nVisit: ${fmtDate(r.jobDate)}` : ''}`,
         m.description || m.category || '-',
         money(m.amount),
         m.covered >= m.amount ? 'Paid' : m.covered > 0 ? `Paid ${money(m.covered)}` : 'Unpaid',
@@ -125,10 +125,10 @@ export async function buildStatementPdf({ clientName, periodText, rows, totals, 
     autoTable(doc, {
       ...base,
       startY: doc.lastAutoTable.finalY + 22,
-      head: [['Date', 'Job', 'Materials / expenses used', 'Amount', 'Status']],
+      head: [['Date', 'For job', 'What it was (description)', 'Amount', 'Status']],
       body: materialRows,
       foot: [['', '', 'MATERIALS BALANCE', money(totals.materialsBalance), '']],
-      columnStyles: { 0: { cellWidth: 66 }, 3: { halign: 'right' }, 4: { cellWidth: 90 } },
+      columnStyles: { 0: { cellWidth: 66 }, 1: { cellWidth: 150 }, 3: { halign: 'right' }, 4: { cellWidth: 90 } },
       didParseCell: (data) => {
         if (data.section === 'foot' && data.column.index === 3) data.cell.styles.halign = 'right';
       },

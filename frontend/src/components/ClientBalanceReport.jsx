@@ -262,7 +262,7 @@ export default function ClientBalanceReport() {
                     <tr key={i} className="border-b border-slate-50 last:border-0">
                       {allClients && <td className="py-2.5 px-4 text-ink-800">{m.job.client}</td>}
                       <td className="py-2.5 px-4 text-slate-600">{formatDate(m.date)}</td>
-                      <td className="py-2.5 px-4 text-ink-800">{m.job.site || '-'}</td>
+                      <td className="py-2.5 px-4 text-ink-800">{m.job.site || '-'}<div className="text-xs text-slate-400" data-expense-jobinfo="1">{[m.job.jobCardRef && `Job card ${m.job.jobCardRef}`, m.job.jobDate && `Visit ${formatDate(m.job.jobDate)}`].filter(Boolean).join(' - ')}</div></td>
                       <td className="py-2.5 px-4 text-slate-600">{m.description || m.category}</td>
                       <td className="py-2.5 px-4 text-right">{formatKES(m.amount)}</td>
                       <td className="py-2.5 px-4 text-right font-medium">{formatKES(m.amount - m.covered)}</td>
