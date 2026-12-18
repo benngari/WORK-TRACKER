@@ -53,7 +53,6 @@ function footers(doc) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
-    doc.text('Generated with Work Tracker', 40, pageH - 20);
     doc.text(`Page ${i} of ${pages}`, pageW - 40, pageH - 20, { align: 'right' });
   }
 }

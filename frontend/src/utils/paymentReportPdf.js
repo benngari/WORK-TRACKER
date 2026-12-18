@@ -105,7 +105,6 @@ export async function buildPaymentReportPdf({ clientName, periodText, currency, 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
-    doc.text('Generated with Work Tracker', M, pageH - 20);
     doc.text(`Page ${i} of ${pages}`, pageW - M, pageH - 20, { align: 'right' });
   }
 
