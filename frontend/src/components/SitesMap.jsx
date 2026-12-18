@@ -337,21 +337,18 @@ export default function SitesMap() {
       </label>
 
       {clients.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1" data-client-chips="1">
-          {[{ id: '', name: 'All clients', count: (sites || []).length }, ...clients].map((c) => (
-            <button
-              key={c.id || 'all'}
-              type="button"
-              onClick={() => setClient(c.id)}
-              data-client-chip={c.id || 'all'}
-              className={`shrink-0 px-3 py-1 rounded-full text-sm border ${
-                client === c.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {c.name} <span className="opacity-70">{c.count}</span>
-            </button>
+        <select
+          className="input max-w-[260px]"
+          value={client}
+          onChange={(e) => setClient(e.target.value)}
+          aria-label="Filter the map by client"
+          data-client-select="1"
+        >
+          <option value="">All clients ({(sites || []).length})</option>
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>{c.name} ({c.count})</option>
           ))}
-        </div>
+        </select>
       )}
 
       {error && <div className="text-sm bg-red-50 text-red-600 rounded-lg px-3 py-2">{error}</div>}

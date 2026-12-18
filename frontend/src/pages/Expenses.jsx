@@ -17,7 +17,7 @@ const CATEGORIES = [
 ];
 
 const today = () => todayNairobi();
-const emptyForm = () => ({ date: today(), amount: '', category: 'Transport', description: '', notes: '', job: '' });
+const emptyForm = () => ({ date: today(), amount: '', category: 'Transport', description: '', notes: '', job: '', billToClient: false });
 
 function inPeriod(dateStr, period) {
   if (period === 'all') return true;
@@ -48,10 +48,74 @@ export default function Expenses() {
   const [form, setForm] = useState(emptyForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [payments, setPayments] = useState([]);
+  // "Add to job" and "Allocate money" pop-ups
+  const [attachFor, setAttachFor] = useState(null);
+  const [attach, setAttach] = useState({ job: '', billToClient: true, description: '' });
+  const [coverFor, setCoverFor] = useState(null);
+  const [payId, setPayId] = useState('');
+  const [coverAmount, setCoverAmount] = useState('');
+  const [working, setWorking] = useState(false);
+  const [popError, setPopError] = useState('');
 
   const load = () => {
     setLoading(true);
     api.get('/expenses').then((res) => setExpenses(res.data)).finally(() => setLoading(false));
+    api.get('/payments').then((res) => setPayments(res.data)).catch(() => {});
+  };
+
+  // how much of each expense payments have already covered
+  const coveredBy = {};
+  payments.forEach((p) => (p.allocations || []).forEach((a) => {
+    if (a.allocationType === 'Expense' && a.expense) coveredBy[String(a.expense)] = (coveredBy[String(a.expense)] || 0) + Number(a.amount || 0);
+  }));
+  const coveredOf = (x) => coveredBy[String(x._id)] || 0;
+  const withMoneyLeft = payments.filter((p) => p.unallocated > 0);
+
+  const openAttach = (x) => {
+    setAttachFor(x);
+    setAttach({ job: '', billToClient: true, description: x.description || '' });
+    setPopError('');
+  };
+  const submitAttach = async () => {
+    setWorking(true);
+    setPopError('');
+    try {
+      await api.put(`/expenses/${attachFor._id}`, { job: attach.job, billToClient: !!attach.billToClient, description: attach.description });
+      toast.success('Expense added to the job');
+      setAttachFor(null);
+      load();
+    } catch (err) {
+      setPopError(err.response?.data?.message || 'Failed to add the expense to the job');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const openCover = (x) => {
+    setCoverFor(x);
+    setPayId('');
+    setCoverAmount('');
+    setPopError('');
+  };
+  const pickPayment = (id) => {
+    setPayId(id);
+    const p = withMoneyLeft.find((q) => q._id === id);
+    if (p && coverFor) setCoverAmount(Math.min(p.unallocated, Math.max(0, coverFor.amount - coveredOf(coverFor))));
+  };
+  const submitCover = async () => {
+    setWorking(true);
+    setPopError('');
+    try {
+      await api.post(`/payments/${payId}/allocate`, { jobId: coverFor.job, amount: Number(coverAmount), allocationType: 'Expense', expenseId: coverFor._id });
+      toast.success('Money allocated to the expense');
+      setCoverFor(null);
+      load();
+    } catch (err) {
+      setPopError(err.response?.data?.message || 'Failed to allocate the money');
+    } finally {
+      setWorking(false);
+    }
   };
 
   useEffect(load, []);
@@ -85,6 +149,7 @@ export default function Expenses() {
       description: e.description || '',
       notes: e.notes || '',
       job: e.job || '',
+      billToClient: !!e.billToClient,
     });
     setError('');
     setModalOpen(true);
@@ -94,7 +159,7 @@ export default function Expenses() {
     ev.preventDefault();
     setSaving(true);
     setError('');
-    const payload = { ...form, amount: Number(form.amount), job: form.job || null };
+    const payload = { ...form, amount: Number(form.amount), job: form.job || null, billToClient: form.job ? !!form.billToClient : false };
     try {
       if (editingId) {
         await api.put(`/expenses/${editingId}`, payload);
@@ -213,9 +278,31 @@ export default function Expenses() {
                   <td className="py-2.5 px-4 text-slate-600">{e.description || '-'}</td>
                   <td className="py-2.5 px-4 text-slate-500">
                     {e.job ? (jobs.find((x) => x._id === e.job) ? jobLabel(jobs.find((x) => x._id === e.job)) : 'Removed job') : 'General'}
+                    {e.job && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {e.billToClient && <span className="badge bg-blue-50 text-blue-700" data-expense-billed="1">On client's bill</span>}
+                        {coveredOf(e) <= 0 ? (
+                          <span className="badge bg-slate-100 text-slate-500">Not covered</span>
+                        ) : coveredOf(e) < e.amount ? (
+                          <span className="badge bg-amber-50 text-amber-700">Partly covered ({formatKES(coveredOf(e))})</span>
+                        ) : (
+                          <span className="badge bg-green-50 text-green-700">Covered</span>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="py-2.5 px-4 font-medium text-red-600">{formatKES(e.amount)}</td>
                   <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                    {!e.job && (
+                      <button onClick={() => openAttach(e)} className="text-xs font-semibold text-brand-600 mr-3" data-expense-addjob="1">
+                        Add to job
+                      </button>
+                    )}
+                    {e.job && coveredOf(e) < e.amount && (
+                      <button onClick={() => openCover(e)} className="text-xs font-semibold text-green-700 mr-3" data-expense-cover="1">
+                        Allocate money
+                      </button>
+                    )}
                     <button onClick={() => openEdit(e)} className="text-slate-400 hover:text-brand-600 mr-3">
                       <Pencil size={15} />
                     </button>
@@ -259,14 +346,27 @@ export default function Expenses() {
           <div>
             <label className="label">Description</label>
             <input className="input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Drill bits, airtime bundle" />
+            {form.job && form.billToClient && <div className="text-xs text-slate-400 mt-1">The client sees this description on his balance statement.</div>}
           </div>
                     <div>
             <label className="label">For a job? (optional)</label>
-            <select className="input" value={form.job || ''} onChange={(e) => setForm({ ...form, job: e.target.value })}>
+            <select
+              className="input"
+              value={form.job || ''}
+              disabled={!!editingId && coveredOf({ _id: editingId }) > 0}
+              onChange={(e) => setForm({ ...form, job: e.target.value, billToClient: e.target.value ? (form.job ? form.billToClient : true) : false })}
+            >
               <option value="">General expense (not for one job)</option>
               {jobs.map((j) => <option key={j._id} value={j._id}>{jobLabel(j)}</option>)}
             </select>
+            {!!editingId && coveredOf({ _id: editingId }) > 0 && <div className="text-xs text-slate-400 mt-1">Payments already cover this expense, so it stays on its job.</div>}
           </div>
+          {form.job && (
+            <label className="flex items-start gap-2 text-sm text-slate-600">
+              <input type="checkbox" className="mt-0.5" checked={!!form.billToClient} onChange={(e) => setForm({ ...form, billToClient: e.target.checked })} data-expense-bill="1" />
+              <span>The client pays this back - show it on his statement and unpaid balance report (untick if it is your own cost)</span>
+            </label>
+          )}
           <div>
             <label className="label">Notes (optional)</label>
             <textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
@@ -275,6 +375,64 @@ export default function Expenses() {
             {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Expense'}
           </button>
         </form>
+      </Modal>
+
+      <Modal open={!!attachFor} onClose={() => setAttachFor(null)} title="Add expense to a job">
+        {attachFor && (
+          <div className="space-y-3">
+            {popError && <div className="text-sm bg-red-50 text-red-600 rounded-lg px-3 py-2">{popError}</div>}
+            <div className="text-sm text-slate-600">{attachFor.description || attachFor.category} - {formatKES(attachFor.amount)}</div>
+            <div>
+              <label className="label">Job</label>
+              <select className="input" value={attach.job} onChange={(e) => setAttach({ ...attach, job: e.target.value })} data-attach-job="1">
+                <option value="">Select a job...</option>
+                {jobs.map((j) => <option key={j._id} value={j._id}>{jobLabel(j)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Description the client will see</label>
+              <input className="input" value={attach.description} onChange={(e) => setAttach({ ...attach, description: e.target.value })} placeholder="e.g. 20 m cable, 10 cable ties" />
+            </div>
+            <label className="flex items-start gap-2 text-sm text-slate-600">
+              <input type="checkbox" className="mt-0.5" checked={!!attach.billToClient} onChange={(e) => setAttach({ ...attach, billToClient: e.target.checked })} />
+              <span>The client pays this back - show it on his statement and unpaid balance report</span>
+            </label>
+            <button type="button" disabled={!attach.job || working} onClick={submitAttach} className="btn-primary w-full" data-attach-submit="1">
+              {working ? 'Saving...' : 'Add to job'}
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!coverFor} onClose={() => setCoverFor(null)} title="Allocate money to this expense">
+        {coverFor && (
+          <div className="space-y-3">
+            {popError && <div className="text-sm bg-red-50 text-red-600 rounded-lg px-3 py-2">{popError}</div>}
+            <div className="text-sm text-slate-600">
+              {coverFor.description || coverFor.category} - {formatKES(coverFor.amount)} (still to cover {formatKES(Math.max(0, coverFor.amount - coveredOf(coverFor)))})
+            </div>
+            <div>
+              <label className="label">Payment with money left</label>
+              <select className="input" value={payId} onChange={(e) => pickPayment(e.target.value)} data-cover-payment="1">
+                <option value="">Select a payment...</option>
+                {withMoneyLeft.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.mpesaTransaction?.transactionCode || p.method} - {formatKES(p.unallocated)} left ({formatDate(p.receivedDate)})
+                  </option>
+                ))}
+              </select>
+              {withMoneyLeft.length === 0 && <div className="text-xs text-slate-400 mt-1">No payment has money left. Add the payment first, then come back.</div>}
+            </div>
+            <div>
+              <label className="label">Amount to use (KES)</label>
+              <input type="number" min="0" step="any" className="input" value={coverAmount} disabled={!payId} onChange={(e) => setCoverAmount(e.target.value)} />
+            </div>
+            <button type="button" disabled={!payId || !(Number(coverAmount) > 0) || working} onClick={submitCover} className="btn-primary w-full" data-cover-submit="1">
+              {working ? 'Saving...' : 'Allocate money'}
+            </button>
+            <div className="text-xs text-slate-400">This does not change what the client has paid for the job.</div>
+          </div>
+        )}
       </Modal>
     </div>
   );
