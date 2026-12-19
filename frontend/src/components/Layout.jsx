@@ -1,8 +1,13 @@
-import { useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { setMode, useAppMode } from '../utils/appMode.js';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
 import BottomBar from './BottomBar.jsx';
+
+const getModeNow = () => {
+  try { return localStorage.getItem('wt_mode') === 'casual' ? 'casual' : 'normal'; } catch (e) { return 'normal'; }
+};
 
 const titles = {
   '/': 'Dashboard',
@@ -30,16 +35,28 @@ const titles = {
   '/audit': 'Audit Log',
   '/health': 'Data Health',
   '/settings': 'Settings',
+  '/casuals': 'Casual Workers',
 };
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const mode = useAppMode();
+
+  // opening a casual page (e.g. from the At a Glance card) puts the app in Casual mode
+  useEffect(() => {
+    if (pathname.startsWith('/casuals') && getModeNow() !== 'casual') setMode('casual');
+  }, [pathname]);
+  // in Casual mode the home page is the casuals list
+  useEffect(() => {
+    if (mode === 'casual' && pathname === '/') navigate('/casuals', { replace: true });
+  }, [mode, pathname]);
 
   const title =
     titles[pathname] ||
-    (pathname.startsWith('/jobs/') ? 'Job Detail' : 'Work Tracker');
+    (pathname.startsWith('/jobs/') ? 'Job Detail' : pathname.startsWith('/casuals/') ? 'Casual Detail' : 'Work Tracker');
 
   return (
     <div className="flex h-screen bg-slate-50">

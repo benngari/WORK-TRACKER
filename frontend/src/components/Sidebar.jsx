@@ -7,6 +7,8 @@ import {
   Scale, CalendarRange, LayoutGrid, ChevronDown, ChevronRight, Users,
 } from 'lucide-react';
 import api from '../api/axios';
+import ModeSwitch from './ModeSwitch.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 const dashboard = { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true };
 
@@ -37,7 +39,6 @@ const groups = [
       { to: '/outstanding', label: 'Outstanding Payments', icon: AlertCircle, badgeKey: 'outstanding' },
       { to: '/expenses', label: 'Expenses', icon: Receipt },
       { to: '/income', label: 'Other Income', icon: PiggyBank },
-      { to: '/casuals', label: 'Casual Workers', icon: Users },
     ],
   },
   {
@@ -69,6 +70,13 @@ const groups = [
   },
 ];
 
+// the menu while the app is in Casual mode (people you pay)
+const casualItems = [
+  { to: '/casuals', label: 'Casual Workers', icon: Users },
+  { to: '/sites', label: 'Sites & Locations', icon: MapPin },
+  { to: '/settings', label: 'Settings', icon: Settings },
+];
+
 const STORE = 'wt_nav_open';
 const readOpen = () => {
   try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { return {}; }
@@ -83,6 +91,8 @@ const linkClass = ({ isActive }) =>
 
 export default function Sidebar({ open, onClose }) {
   const { pathname } = useLocation();
+  const mode = useAppMode();
+  const casual = mode === 'casual';
   const [overdueCount, setOverdueCount] = useState(0);
   const [openGroups, setOpenGroups] = useState(() => {
     const active = groupOf(pathname);
@@ -116,22 +126,39 @@ export default function Sidebar({ open, onClose }) {
         }`}
       >
         <div className="flex items-center gap-2 px-5 py-5 border-b border-white/10">
-          <div className="w-9 h-9 rounded-lg bg-brand-500 flex items-center justify-center text-white font-bold">
-            <Wallet size={18} />
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold ${casual ? 'bg-amber-500' : 'bg-brand-500'}`}>
+            {casual ? <Users size={18} /> : <Wallet size={18} />}
           </div>
           <div>
             <div className="text-white font-semibold leading-tight">Work Tracker</div>
-            <div className="text-[11px] text-slate-400 leading-tight">Jobs & Payments</div>
+            <div className="text-[11px] text-slate-400 leading-tight" data-mode-label="1">{casual ? 'Casual Workers mode' : 'Jobs & Payments'}</div>
           </div>
         </div>
 
+        <div className="px-3 pt-3">
+          <ModeSwitch onDone={onClose} />
+        </div>
+
         <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5" data-sidebar-nav="1">
+          {casual && (
+            <div className="space-y-0.5" data-casual-menu="1">
+              {casualItems.map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} onClick={onClose} className={linkClass}>
+                  <Icon size={17} />
+                  <span className="flex-1">{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          )}
+
+          {!casual && (
           <NavLink to={dashboard.to} end onClick={onClose} className={linkClass}>
             <dashboard.icon size={17} />
             <span className="flex-1">{dashboard.label}</span>
           </NavLink>
+          )}
 
-          {groups.map((g) => {
+          {!casual && groups.map((g) => {
             const isOpen = !!openGroups[g.key];
             return (
               <div key={g.key} data-nav-section={g.key}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Wallet, ChevronRight, ChevronDown } from 'lucide-react';
 import api from '../api/axios';
 import Modal from '../components/Modal.jsx';
@@ -41,6 +41,22 @@ export default function Casuals() {
   const [workOpen, setWorkOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [tick, setTick] = useState(0);
+  const [params, setParams] = useSearchParams();
+
+  // the phone's + button and menu open the forms with ?new=work|pay|casual, and ?tab=sites|workers picks the tab
+  useEffect(() => {
+    const t = params.get('tab');
+    if (t === 'sites' || t === 'workers') setTab(t);
+    const n = params.get('new');
+    if (n === 'work') setWorkOpen(true);
+    else if (n === 'pay') setPayOpen(true);
+    else if (n === 'casual') { setForm(blank()); setError(''); setAddOpen(true); }
+    if (n) {
+      const next = new URLSearchParams(params);
+      next.delete('new');
+      setParams(next, { replace: true });
+    }
+  }, [params]);
 
   const load = () => api.get('/casuals').then((res) => setCasuals(res.data)).finally(() => setLoading(false));
   useEffect(() => { load(); api.get('/sites').then((res) => setSites(res.data)).catch(() => {}); }, []);
