@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, ChevronRight, ChevronDown } from 'lucide-react';
+import { Plus, Wallet, ChevronRight, ChevronDown } from 'lucide-react';
 import api from '../api/axios';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatKES, formatDate, siteLabel } from '../utils/format.js';
 import { todayNairobi } from '../utils/dates.js';
+import { CasualWorkModal, CasualPayModal } from '../components/CasualModals.jsx';
 
 const blank = () => ({ name: '', phone: '', dailyRate: '', notes: '' });
 
@@ -36,9 +37,13 @@ export default function Casuals() {
   const [period, setPeriod] = useState('month');
   const [report, setReport] = useState(null);
   const [open, setOpen] = useState({});
+  const [sites, setSites] = useState([]);
+  const [workOpen, setWorkOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [tick, setTick] = useState(0);
 
   const load = () => api.get('/casuals').then((res) => setCasuals(res.data)).finally(() => setLoading(false));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); api.get('/sites').then((res) => setSites(res.data)).catch(() => {}); }, []);
 
   useEffect(() => {
     if (tab !== 'sites') return;
@@ -46,7 +51,7 @@ export default function Casuals() {
     const { from, to } = rangeFor(period);
     const q = [from && `from=${from}`, to && `to=${to}`].filter(Boolean).join('&');
     api.get(`/casuals/report${q ? `?${q}` : ''}`).then((res) => setReport(res.data)).catch(() => setReport({ rows: [], totals: { days: 0, cost: 0 } }));
-  }, [tab, period]);
+  }, [tab, period, tick]);
 
   const owed = casuals.reduce((s, c) => s + Math.max(0, c.balance), 0);
   const earned = casuals.reduce((s, c) => s + c.earned, 0);
@@ -73,9 +78,13 @@ export default function Casuals() {
     <div className="space-y-4" data-casuals-page="1">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-slate-500">People you pay for casual work: what they earned at each site, what you paid, and what you still owe.</div>
-        <button onClick={() => { setForm(blank()); setError(''); setAddOpen(true); }} className="btn-primary flex items-center gap-1.5" data-casual-add="1">
-          <Plus size={16} /> Add Casual
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setWorkOpen(true)} className="btn-primary flex items-center gap-1.5" data-quick-work="1"><Plus size={16} /> Add Work</button>
+          <button onClick={() => setPayOpen(true)} className="btn-secondary flex items-center gap-1.5" data-quick-pay="1"><Wallet size={16} /> Pay a Casual</button>
+          <button onClick={() => { setForm(blank()); setError(''); setAddOpen(true); }} className="btn-secondary flex items-center gap-1.5" data-casual-add="1">
+            <Plus size={16} /> Add Casual
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
@@ -180,6 +189,9 @@ export default function Casuals() {
           )}
         </>
       )}
+
+      <CasualWorkModal open={workOpen} onClose={() => setWorkOpen(false)} casuals={casuals} sites={sites} onSitesChange={setSites} onCasualsChange={setCasuals} onSaved={() => { load(); setTick((t) => t + 1); }} />
+      <CasualPayModal open={payOpen} onClose={() => setPayOpen(false)} casuals={casuals} sites={sites} onSitesChange={setSites} onCasualsChange={setCasuals} onSaved={() => { load(); setTick((t) => t + 1); }} />
 
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add Casual">
         <div className="space-y-3">

@@ -271,13 +271,20 @@ const readPay = async (body, owner, existing) => {
   if (!methods.includes(method)) return { error: 'Choose how you paid' };
   const site = body.site !== undefined ? body.site || null : existing ? existing.site : null;
   if (site && !(await ownSite(site, owner))) return { error: 'That site was not found' };
+  const reference = (body.reference !== undefined ? String(body.reference || '').trim() : existing ? existing.reference || '' : '').toUpperCase();
+  if (reference) {
+    const query = { owner, reference };
+    if (existing) query._id = { $ne: existing._id };
+    const dup = await CasualPay.findOne(query).select('_id').lean();
+    if (dup) return { error: 'This M-PESA code is already recorded for a payment. Check that you have not entered it twice.' };
+  }
   return {
     value: {
       casual: casual._id,
       date,
       amount: round(amount),
       method,
-      reference: body.reference !== undefined ? String(body.reference || '').trim() : existing ? existing.reference : '',
+      reference,
       site: site || null,
       notes: body.notes !== undefined ? String(body.notes || '').trim() : existing ? existing.notes : '',
     },
