@@ -44,18 +44,23 @@ function header(doc, { title, subtitle, lines }) {
   lines.forEach((line, i) => doc.text(line, pageW - 40, 34 + i * 16, { align: 'right' }));
 }
 
+
 function footers(doc) {
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const pages = doc.getNumberOfPages();
+
   for (let i = 1; i <= pages; i += 1) {
     doc.setPage(i);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
-    doc.text(`eW - 40, pageH - 20, { align: 'right' });
+    doc.text(`Page ${i} of ${pages}`, pageW - 40, pageH - 20, {
+      align: 'right',
+    });
   }
 }
+
 
 const baseTable = {
   margin: { left: 40, right: 40, bottom: 40 },
