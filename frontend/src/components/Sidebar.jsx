@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Briefcase, Building2, MapPin, CalendarCheck, Table2, Smartphone,
   AlertCircle, FileText, CalendarDays, BarChart3, Archive, Trash2, Settings, Wallet,
   Receipt, FileSpreadsheet, ScrollText, Activity, PiggyBank, TrendingUp, Award, Sunset,
-  Scale, CalendarRange, LayoutGrid, ChevronDown, ChevronRight,
+  Scale, CalendarRange, LayoutGrid, ChevronDown, ChevronRight, Users,
 } from 'lucide-react';
 import api from '../api/axios';
 
@@ -37,6 +37,7 @@ const groups = [
       { to: '/outstanding', label: 'Outstanding Payments', icon: AlertCircle, badgeKey: 'outstanding' },
       { to: '/expenses', label: 'Expenses', icon: Receipt },
       { to: '/income', label: 'Other Income', icon: PiggyBank },
+      { to: '/casuals', label: 'Casual Workers', icon: Users },
     ],
   },
   {

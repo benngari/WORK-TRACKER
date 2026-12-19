@@ -53,7 +53,7 @@ function footers(doc) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Page ${i} of ${pages}`, pageW - 40, pageH - 20, { align: 'right' });
+    doc.text(`eW - 40, pageH - 20, { align: 'right' });
   }
 }
 

@@ -58,6 +58,9 @@ app.use('/api/profit', require('./routes/profit'));
 app.use('/api/summary', require('./routes/summary'));
 app.use('/api/checks', require('./routes/checks'));
 app.use('/api/income', require('./routes/income'));
+app.use('/api/casuals', require('./routes/casuals'));
+app.use('/api/casual-work', require('./routes/casualWork'));
+app.use('/api/casual-pay', require('./routes/casualPay'));
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });

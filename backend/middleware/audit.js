@@ -18,6 +18,9 @@ const ENTITY_NAMES = {
   settings: 'settings',
   expenses: 'expense',
   income: 'income entry',
+  casuals: 'casual worker',
+  'casual-work': 'casual work entry',
+  'casual-pay': 'casual payment',
 };
 
 const MODEL_NAMES = {
@@ -32,6 +35,9 @@ const MODEL_NAMES = {
   historical: 'HistoricalRecord',
   expenses: 'Expense',
   income: 'OtherIncome',
+  casuals: 'Casual',
+  'casual-work': 'CasualWork',
+  'casual-pay': 'CasualPay',
 };
 
 const SECRET_KEY = /pass|token|secret|authorization|hash/i;

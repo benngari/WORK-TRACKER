@@ -18,6 +18,8 @@ const PaymentLedger = lazy(() => import('./pages/PaymentLedger.jsx'));
 const MpesaPayments = lazy(() => import('./pages/MpesaPayments.jsx'));
 const Outstanding = lazy(() => import('./pages/Outstanding.jsx'));
 const Expenses = lazy(() => import('./pages/Expenses.jsx'));
+const Casuals = lazy(() => import('./pages/Casuals.jsx'));
+const CasualDetail = lazy(() => import('./pages/CasualDetail.jsx'));
 const OtherIncome = lazy(() => import('./pages/OtherIncome.jsx'));
 const ClientStatement = lazy(() => import('./pages/ClientStatement.jsx'));
 const Documents = lazy(() => import('./pages/Documents.jsx'));
@@ -72,6 +74,8 @@ export default function App() {
         <Route path="mpesa" element={<Lazy><MpesaPayments /></Lazy>} />
         <Route path="outstanding" element={<Lazy><Outstanding /></Lazy>} />
         <Route path="expenses" element={<Lazy><Expenses /></Lazy>} />
+        <Route path="casuals" element={<Lazy><Casuals /></Lazy>} />
+        <Route path="casuals/:id" element={<Lazy><CasualDetail /></Lazy>} />
         <Route path="income" element={<Lazy><OtherIncome /></Lazy>} />
         <Route path="statement" element={<Lazy><ClientStatement /></Lazy>} />
         <Route path="documents" element={<Lazy><Documents /></Lazy>} />
