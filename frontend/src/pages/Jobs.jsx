@@ -56,7 +56,7 @@ export default function Jobs() {
   const [quickSiteSaving, setQuickSiteSaving] = useState(false);
 
   const { sorted, sort, toggle } = useSort(jobs, 'date', 'desc', {
-    date: (j) => (j.date ? new Date(j.date).getTime() : null),
+    date: (j) => { const d = j.lastVisit || j.date; return d ? new Date(d).getTime() : null; },
     client: (j) => j.client?.name,
     site: (j) => siteLabel(j.site),
   });
@@ -227,7 +227,12 @@ export default function Jobs() {
                   onMouseEnter={() => api.get(`/jobs/${j._id}`).catch(() => {})}
                   onTouchStart={() => api.get(`/jobs/${j._id}`).catch(() => {})}
                 >
-                  <td className="py-2.5 px-4 text-slate-600">{formatDate(j.date)}</td>
+                  <td className="py-2.5 px-4 text-slate-600" data-job-date="1">
+                    {formatDate(j.lastVisit || j.date)}
+                    {j.firstVisit && j.lastVisit && formatDate(j.firstVisit) !== formatDate(j.lastVisit) && (
+                      <div className="text-[11px] text-slate-400" data-job-since="1">since {formatDate(j.firstVisit)}</div>
+                    )}
+                  </td>
                   <td className="py-2.5 px-4 font-medium text-ink-900">{j.client?.name}</td>
                   <td className="py-2.5 px-4 text-slate-600">{siteLabel(j.site)}{(j.extraSites || []).length > 0 ? ` +${j.extraSites.length}` : ''}</td>
                   <td className="py-2.5 px-4 text-slate-600">{j.jobCardRef || '-'}</td>
