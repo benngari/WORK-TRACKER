@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Briefcase, Building2, MapPin, CalendarCheck, Table2, Smartphone,
   AlertCircle, FileText, CalendarDays, BarChart3, Archive, Trash2, Settings, Wallet,
   Receipt, FileSpreadsheet, ScrollText, Activity, PiggyBank, TrendingUp, Award, Sunset,
-  Scale, CalendarRange, LayoutGrid, ChevronDown, ChevronRight, Users,
+  Scale, CalendarRange, LayoutGrid, ChevronDown, ChevronRight, Users, Sparkles, FileDown,
 } from 'lucide-react';
 import api from '../api/axios';
 import ModeSwitch from './ModeSwitch.jsx';
@@ -46,6 +46,7 @@ const groups = [
     items: [
       { to: '/client-balance', label: 'Client Balance', icon: Scale },
       { to: '/statement', label: 'Client Statement', icon: FileSpreadsheet },
+      { to: '/month-end', label: 'Month-End Pack', icon: FileDown },
       { to: '/reports', label: 'Reports', icon: BarChart3 },
     ],
   },
@@ -53,6 +54,7 @@ const groups = [
     key: 'insights', label: 'Insights',
     items: [
       { to: '/glance', label: 'At a Glance', icon: LayoutGrid },
+      { to: '/ask', label: 'Ask My Data', icon: Sparkles },
       { to: '/profit', label: 'Monthly Profit', icon: TrendingUp },
       { to: '/year', label: 'Year in Review', icon: CalendarRange },
       { to: '/rankings', label: 'Site Ranking', icon: Award },

@@ -50,6 +50,7 @@ app.use('/api/historical', require('./routes/historical'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/ask', require('./routes/ask'));
 app.use('/api/search', require('./routes/search'));
 app.use('/api/backup', require('./routes/backup'));
 app.use('/api/expenses', require('./routes/expenses'));

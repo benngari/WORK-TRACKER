@@ -36,6 +36,8 @@ const titles = {
   '/health': 'Data Health',
   '/settings': 'Settings',
   '/casuals': 'Casual Workers',
+  '/ask': 'Ask My Data',
+  '/month-end': 'Month-End Pack',
 };
 
 export default function Layout() {
