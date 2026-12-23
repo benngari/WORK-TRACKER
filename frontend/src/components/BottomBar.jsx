@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Wallet, Plus, BarChart3, Menu, X, CalendarCheck, Smartphone, Receipt, Users, HardHat, ArrowLeftRight, UserPlus } from 'lucide-react';
+import { Home, Wallet, Plus, BarChart3, Menu, X, CalendarCheck, Smartphone, Receipt, Users, HardHat, ArrowLeftRight, UserPlus, Briefcase } from 'lucide-react';
 import { setMode, useAppMode } from '../utils/appMode.js';
 
 const MONEY = ['/ledger', '/mpesa', '/outstanding', '/expenses', '/income'];
@@ -9,7 +9,7 @@ const inList = (list, path) => list.some((p) => path === p || path.startsWith(`$
 
 // each of these pages opens its add form when the address has ?new=1
 const ADD = [
-  { to: '/attendance', label: 'Add visits', hint: 'Record the visits you did', Icon: CalendarCheck },
+  { to: '/jobs', label: 'New job', hint: 'Client, site, date and rate', Icon: Briefcase },
   { to: '/mpesa', label: 'Add a payment', hint: 'Paste the M-PESA message', Icon: Smartphone },
   { to: '/expenses', label: 'Add an expense', hint: 'Materials, fares and other costs', Icon: Receipt },
 ];

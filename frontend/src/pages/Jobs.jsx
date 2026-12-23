@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Briefcase, Copy } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { TableSkeleton } from '../components/Skeletons.jsx';
 import Modal from '../components/Modal.jsx';
@@ -40,6 +40,15 @@ export default function Jobs() {
   const [sites, setSites] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // the phone's + button opens this page with ?new=1 so a new job starts straight away
+  useEffect(() => {
+    if (searchParams.get('new')) {
+      setModalOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams]);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
