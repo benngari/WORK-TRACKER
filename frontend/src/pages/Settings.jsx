@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import BackupCheck from '../components/BackupCheck.jsx';
+import BackupRestore from '../components/BackupRestore.jsx';
+import ExcelExport from '../components/ExcelExport.jsx';
 import MonthlySummarySettings from '../components/MonthlySummarySettings.jsx';
 import { Download } from 'lucide-react';
 import api from '../api/axios';
@@ -174,7 +176,9 @@ export default function SettingsPage() {
         <button onClick={handleExport} disabled={exporting} className="btn-secondary w-full flex items-center justify-center gap-1.5">
           <Download size={15} /> {exporting ? 'Preparing...' : 'Download Full Backup (JSON)'}
         </button>
+        <ExcelExport />
         <BackupCheck />
+        <BackupRestore />
       </div>
     </div>
   );

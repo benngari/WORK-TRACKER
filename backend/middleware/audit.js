@@ -88,6 +88,7 @@ function describe(method, segments) {
     if (second === 'reset-password') return { type: 'auth', verb: 'Reset password' };
     return { type: 'auth', verb: `${method} ${segments.join('/')}` };
   }
+  if (entity === 'backup' && method === 'POST') return { type: 'other', verb: 'Restored data from a backup file' };
   if (entity === 'backup') return { type: 'other', verb: 'Downloaded a full data backup' };
   if (entity === 'jobs' && third === 'restore') return { type: 'update', verb: 'Restored job' };
   if (entity === 'jobs' && third === 'permanent') return { type: 'delete', verb: 'Permanently deleted job' };

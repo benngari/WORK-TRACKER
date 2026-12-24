@@ -5,6 +5,7 @@ const KEYS = [
   ['clients', 'Clients'], ['sites', 'Sites'], ['jobs', 'Jobs'], ['attendance', 'Visits'], ['payments', 'Payments'],
   ['allocations', 'Payment allocations'], ['mpesa', 'M-PESA messages'], ['documents', 'Documents'], ['transport', 'Transport'],
   ['historical', 'Historical records'], ['expenses', 'Expenses'], ['income', 'Other income'],
+  ['casuals', 'Casuals'], ['casualWork', 'Casual work'], ['casualPay', 'Casual payments'],
 ];
 
 // Restore check: pick a backup file and see that it can be read and how it compares with your data now.
